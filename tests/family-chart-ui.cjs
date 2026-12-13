@@ -38,16 +38,47 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   await page.keyboard.press(' ');assert.equal(await branch.getAttribute('aria-expanded'),'true');
   await page.getByRole('button',{name:'查看家族树全图',exact:true}).click();
   assert.equal(await page.locator('#tree .tree-person-card').count(),rows.length);
-  const contained=await page.locator('#tree').evaluate(holder=>{
-   const bounds=holder.getBoundingClientRect();
-   return [...holder.querySelectorAll('.tree-person-card')].every(card=>{const r=card.getBoundingClientRect();return r.left>=bounds.left&&r.right<=bounds.right&&r.top>=bounds.top&&r.bottom<=bounds.bottom;});
-  });assert(contained,'Fit must include every person inside the viewport');
+  // The entire visible forest, including branch controls, stays centred without a reload.
+  const waitForFit=()=>page.waitForFunction(count=>{
+   const holder=document.querySelector('#tree'),box=holder.getBoundingClientRect();
+   if(holder.querySelectorAll('.tree-person-card').length!==count)return false;
+   const cards=[...holder.querySelectorAll('.tree-person-card,.tree-branch-card')].map(n=>n.getBoundingClientRect());
+   const left=Math.min(...cards.map(r=>r.left))-box.left,right=box.right-Math.max(...cards.map(r=>r.right));
+   const top=Math.min(...cards.map(r=>r.top))-box.top,bottom=box.bottom-Math.max(...cards.map(r=>r.bottom));
+   return Math.min(left,right,top,bottom)>=0&&Math.abs(left-right)<3&&Math.abs(top-bottom)<3;
+  },rows.length,{timeout:4000});
+  await waitForFit();
+  for(const [width,height] of [[1440,900],[844,390],[320,700],[390,844]]){
+   await page.setViewportSize({width,height});await waitForFit();
+   const bounds=await page.locator('#tree').boundingBox();
+   assert(bounds.height>200&&bounds.height<height,'Chart must use the available screen height');
+   if(height===390){
+    assert(bounds.y+bounds.height<=height,'Landscape chart must fit on the first screen');
+    assert(await page.locator('#tree-view-tools a').isVisible());
+   }
+  }
+  for(const width of ['88%','']){
+   await page.locator('#family-tree').evaluate((el,w)=>{el.style.width=w;},width);await waitForFit();
+  }
   const fitZoom=await page.evaluate(()=>f3.handlers.getCurrentZoom(document.querySelector('#tree svg.main_svg')).k);
   await page.getByRole('button',{name:'放大家族树',exact:true}).click();
   assert(await page.evaluate(()=>f3.handlers.getCurrentZoom(document.querySelector('#tree svg.main_svg')).k)>fitZoom);
   // Moving mode does not accidentally navigate through a person card.
   await page.getByRole('button',{name:'移动家族树',exact:true}).click();
   await page.locator('#tree [data-person-id="dad"]').evaluate(n=>n.click());assert.equal(new URL(page.url()).pathname,'/f/ui');
+  // Drag one person to the centre, then reflow the cards around that same person.
+  const canvas=page.locator('#tree'),dad=page.locator('#tree [data-person-id="dad"]');
+  const centre=async locator=>{const r=await locator.boundingBox();return [r.x+r.width/2,r.y+r.height/2];};
+  await page.mouse.move(...await centre(dad));await page.mouse.down();
+  await page.mouse.move(...await centre(canvas),{steps:5});await page.mouse.up();
+  const zoom=await page.locator('#tree-zoom').innerText();
+  await page.setViewportSize({width:1280,height:800});
+  await page.waitForFunction(()=>{
+   const a=document.querySelector('#tree').getBoundingClientRect(),b=document.querySelector('#tree [data-person-id="dad"]').getBoundingClientRect();
+   return Math.abs(a.left+a.right-b.left-b.right)<5&&Math.abs(a.top+a.bottom-b.top-b.bottom)<5;
+  },undefined,{timeout:4000});
+  assert.equal(await page.locator('#tree-zoom').innerText(),zoom);
+  await page.getByRole('button',{name:'查看家族树全图',exact:true}).click();await waitForFit();
   // Block either dependency: the authorized server-rendered roster still works.
   await context.unroute('**/f/ui?view=tree');
   for(const pattern of ['**/d3-7.9.0*.js','**/family-chart-0.9.0*.js']){

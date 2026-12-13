@@ -132,7 +132,7 @@ const fs = require('node:fs');
     }
     await page.goto(base+'/display?family_id=ui');await page.locator('#display-reset').click();
     await page.goto(base+'/f/ui?view=tree');
-    await page.waitForFunction(()=>document.querySelector('#tree canvas')?.width>200);
+    await page.waitForFunction(()=>document.querySelector('#tree svg.main_svg')?.clientWidth>200 && document.querySelector('#tree .tree-person-card'));
     await page.goto(base+'/f/ui/write');
     assert.equal(await page.locator('#editor-toolbar button[aria-label]').count(),5);
     await page.locator('#story-details').evaluate(n=>n.open=true);

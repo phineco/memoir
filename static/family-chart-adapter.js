@@ -26,10 +26,12 @@
    target.unresolvedParent=link.lineStyle?.type==='dashed';
   }
  }
- const minX=Math.min(...nodes.map(d=>d.x))-layout.cardWidth/2-20;
- const maxX=Math.max(...nodes.map(d=>d.x))+layout.cardWidth/2+20;
- const minY=Math.min(...nodes.map(d=>d.y))-layout.cardHeight/2-20;
- const maxY=Math.max(...nodes.map(d=>d.y))+layout.cardHeight/2+20;
+ // Include the actual branch controls, which are shorter than person cards.
+ const halfHeight=d=>d.data.person.toggle?22:layout.cardHeight/2;
+ const minX=Math.min(...nodes.map(d=>d.x))-layout.cardWidth/2;
+ const maxX=Math.max(...nodes.map(d=>d.x))+layout.cardWidth/2;
+ const minY=Math.min(...nodes.map(d=>d.y-halfHeight(d)));
+ const maxY=Math.max(...nodes.map(d=>d.y+halfHeight(d)));
  return {data:nodes,data_stash:nodes.map(d=>d.data),main_id:nodes[0]?.data.id,is_horizontal:false,
   dim:{width:maxX-minX,height:maxY-minY,x_off:-minX,y_off:-minY}};
 });

@@ -39,27 +39,37 @@
   if(parent)parent.children.push(unit);else roots.push(unit);
  }
  const hidden=collapsed || new Set(units.filter(u=>u.level>=2 && u.children.length).map(u=>u.id));
- const cardWidth=options.cards?Math.max(112,Math.min(220,(viewportWidth-40)/2)):0;
- const labelWidth=options.cards?cardWidth-22:viewportWidth?Math.min(Math.max(160,fontSize*7),Math.max(104,(viewportWidth-40)/2)):Math.max(160,fontSize*7);
+ // Count visible columns before choosing a card size. A couple needs two slots.
+ function measure(unit){
+  unit.visibleChildren=hidden.has(unit.id)?[]:unit.children;
+  unit.slots=Math.max(unit.members.length,unit.visibleChildren.reduce((n,c)=>n+measure(c),0));
+  return unit.slots;
+ }
+ const columns=roots.reduce((n,unit)=>n+measure(unit),0)+Math.max(0,roots.length-1)/2;
+ const wide=!!(options.cards&&options.landscape&&columns<=4);
+ const cardWidth=options.cards?Math.max(wide?244:112,Math.min(wide?320:220,Math.floor((viewportWidth-8)/Math.max(1,columns))-16)):0;
+ const labelWidth=options.cards?cardWidth-(wide?58:14):viewportWidth?Math.min(Math.max(160,fontSize*7),Math.max(104,(viewportWidth-40)/2)):Math.max(160,fontSize*7);
  const textWidth=text=>[...text].reduce((width,c)=>width+(/[\u0000-\u007f]/.test(c)?.6:1)*fontSize,0);
  function wrapLabel(text){
   return text.split('\n').map(line=>{
    const tokens=line.match(/\[[^\]]*\]|\d+年|闰?\d+月|\d+日|./gu)||[];
    const lines=[];let current='';
-   for(const token of tokens){if(current&&textWidth(current+token)>labelWidth){lines.push(current);current='';}current+=token;}
+   for(const token of tokens){
+    for(const part of textWidth(token)>labelWidth?[...token]:[token]){
+     if(current&&textWidth(current+part)>labelWidth){lines.push(current);current='';}
+     current+=part;
+    }
+   }
    lines.push(current);return lines.join('\n');
   }).join('\n');
  }
  const displayNames=new Map(people.map(p=>[p.person_id,wrapLabel(p.name)]));
- const labelHeight=Math.max(1,...[...displayNames.values()].map(text=>text.split('\n').length))*(fontSize+4)+12;
- const cardHeight=labelHeight+76;
- const gap=options.cards?cardWidth+16:viewportWidth?labelWidth+20:Math.max(200,fontSize*9),row=Math.max(180,labelHeight+110,options.cards?cardHeight+100:0);
- function measure(unit){
-  unit.visibleChildren=hidden.has(unit.id)?[]:unit.children;
-  unit.width=Math.max(unit.members.length*gap,unit.visibleChildren.reduce((n,c)=>n+measure(c),0));
-  return unit.width;
- }
- roots.forEach(measure);
+ const lineCount=Math.max(1,...units.filter(u=>u.visibleChildren).flatMap(u=>u.members.map(p=>displayNames.get(p.person_id).split('\n').length)));
+ const labelHeight=Math.ceil(lineCount*fontSize*1.3);
+ const cardHeight=wide?Math.max(54,labelHeight+22):labelHeight+64;
+ const gap=options.cards?cardWidth+16:viewportWidth?labelWidth+20:Math.max(200,fontSize*9);
+ const row=options.cards?cardHeight+(wide?64:76):Math.max(180,labelHeight+110);
+ for(const unit of units)unit.width=unit.slots*gap;
  const nodes=[],links=[],visible=new Set();let cursor=0;
  function place(unit,left){
   const x=left+unit.width/2,y=unit.level*row;
@@ -81,5 +91,5 @@
   const inconsistent=unresolved.has(unitOf.get(relation.source))||unresolved.has(unitOf.get(relation.target));
   links.push({...relation,kind:'parent',symbol:['none','arrow'],lineStyle:{type:inconsistent?'dashed':'solid',curveness:.08}});
  }
- return {nodes,links,collapsed:hidden,unresolved:unresolved.size,width:Math.max(gap,cursor-gap/2),height:Math.max(row,...nodes.map(n=>n.y+row)),labelHeight,labelWidth,rowHeight:row,cardWidth,cardHeight,units};
+ return {nodes,links,wide,collapsed:hidden,unresolved:unresolved.size,width:Math.max(gap,cursor-gap/2),height:Math.max(row,...nodes.map(n=>n.y+row)),labelHeight,labelWidth,rowHeight:row,cardWidth,cardHeight,units};
 });
