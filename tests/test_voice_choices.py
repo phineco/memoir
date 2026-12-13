@@ -102,3 +102,19 @@ def test_different_people_have_separate_cache_and_current_reader_permissions(cho
     assert request(choices[1],story='private-a',authorize=False).status_code==404
     assert request(choices[1],story='specific-a',authorize=False).status_code==403
     assert voice.syntheses==2
+
+
+def test_easy_reading_shows_family_player_only_with_available_voices(choices, voice, app, client, login):
+    app.config['EASY_ENABLED'] = True
+    login()
+    path = '/easy/f/a/story/public-a'
+    body = client.get(path).get_data(as_text=True)
+    assert 'id="family-voice-player"' in body and 'id="voice-authorize"' in body
+    assert re.search(r'value="'+choices[1]+r'"[^>]*selected', body)
+    s = get_session()
+    s.query(VoiceProfile).update({'status': 'deleting'})
+    s.commit()
+    body = client.get(path).get_data(as_text=True)
+    assert 'id="family-voice-player"' not in body
+    assert 'id="storyReadBtn"' in body and '管理我的声音授权与录音' in body
+    assert voice.syntheses == 0

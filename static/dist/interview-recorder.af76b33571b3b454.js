@@ -19,10 +19,10 @@
   phase=value;root.dataset.recordState=value;
   const labels={idle:'准备录音',requesting:'正在打开麦克风',recording:'正在录音，请开始讲',saving:'已停止，正在保存',uploading:'正在上传录音',saved:'录音已保存',retry:'录音待上传',error:'录音未开始或已中断'};
   if(phaseLabel)phaseLabel.textContent=labels[value]||labels.idle;
-  start.textContent=value==='requesting'?'正在打开麦克风…':'开始回答';
+  start.textContent=value==='requesting'?'正在打开麦克风…':easy?'录音回答':'开始回答';
   start.setAttribute('aria-pressed',recording?'true':'false');
   stop.textContent=value==='requesting'?'取消打开麦克风':'说完了';
-  if(easy){start.hidden=recording;stop.hidden=!(recording||value==='requesting');}
+  if(easy){start.hidden=recording||value==='requesting';stop.hidden=!(recording||value==='requesting');}
   if(value!=='recording'){clearInterval(clock);clock=null;}
  }
  const owner=root.dataset.owner,sid=root.dataset.session,token=root.dataset.csrf;
@@ -33,7 +33,7 @@
  choiceSummary();if(consent.checked&&noticePanel)noticePanel.open=false;
  function retainChoice(){choiceSummary();try{sessionStorage.setItem(choiceKey,JSON.stringify({recording:consent.checked,asr:!!(asrConsent&&asrConsent.checked)}));}catch(e){}}
  consent.addEventListener('change',retainChoice);if(asrConsent)asrConsent.addEventListener('change',retainChoice);
- function openNotice(){if(noticePanel){noticePanel.open=true;const button=noticePanel.querySelector('[data-record-choice]');if(button){button.focus({preventScroll:true});noticePanel.scrollIntoView({block:'nearest'});}else consent.focus();}}
+ function openNotice(){if(noticePanel){noticePanel.open=true;const button=noticePanel.querySelector('[data-record-choice]');if(button){noticeSummary.focus({preventScroll:true});noticePanel.scrollIntoView({block:'start'});}else consent.focus();}}
  document.querySelectorAll('[data-record-choice]').forEach(button=>button.addEventListener('click',()=>{
   if(recording||waiting)return;
   consent.checked=button.dataset.recordChoice!=='off';if(asrConsent)asrConsent.checked=button.dataset.recordChoice==='asr';
@@ -107,7 +107,7 @@
   release();
  }
  start.addEventListener('click',async()=>{
-  if(recording||waiting)return;const text=document.querySelector('#interview-answer-form textarea');if(text&&text.value.trim()){say('请先保存已有文字回答，再录下一题；也可以清空未保存文字后录音。');return;}if(!consent.checked){say('请先确认录音保存告知。');openNotice();return;}
+  if(recording||waiting)return;const text=document.querySelector('#interview-answer-form textarea');if(text&&text.value.trim()){say('请先保存已有文字回答，再录下一题；也可以清空未保存文字后录音。');return;}if(!consent.checked){if(!easy)say('请先确认录音保存告知。');openNotice();return;}
   if(!navigator.mediaDevices||!window.MediaRecorder||!window.crypto||!crypto.subtle){setPhase('error');say('此浏览器暂不支持本站录音，可上传手机录音文件，或用手机键盘听写。');return;}
   const turn=++generation;waiting=true;start.disabled=true;stop.disabled=false;setPhase('requesting');notify();say('正在申请麦克风权限。');
   try{

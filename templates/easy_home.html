@@ -1,1 +1,44 @@
-{% extends 'easy_base.html' %}{% block content %}<div class="page-heading"><h1>今天，讲一段回忆</h1><p>一次一个问题。讲完可以休息，下次继续。</p></div><div class="easy-actions">{% if continuing %}<a class="btn-primary" href="{{ url_for('interview.detail',family_id=family.id,session_id=continuing.id) }}">继续上次讲述</a>{% else %}<a class="btn-primary" href="{{ url_for('easy.tell',family_id=family.id) }}">开始讲故事</a>{% endif %}<a class="btn-secondary" href="{{ url_for('easy.records',family_id=family.id) }}">我的记录</a><a class="btn-secondary" href="{{ url_for('main.stories',family_id=family.id) }}">听家人的故事</a></div><div class="form-actions"><a class="btn-secondary" href="{{ url_for('easy.photos',family_id=family.id) }}">看家庭照片</a></div><p class="hint">录音和回答先只给您自己看。核对成稿后，再决定分享给谁。</p><details class="disclosure"><summary>换个家庭</summary>{% for f in site_navigation(family).families %}<a class="btn-secondary" href="{{ url_for('easy.index',family_id=f.id) }}">{{ f.name }}</a>{% endfor %}</details>{% endblock %}
+{% extends 'easy_base.html' %}
+{% macro symbol(name) %}
+<svg class="easy-symbol" aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  {% if name=='tell' %}
+  <rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/>
+  {% elif name=='listen' %}
+  <path d="M3 16v-4a9 9 0 0 1 18 0v4"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/>
+  {% elif name=='photos' %}
+  <rect x="2" y="3" width="20" height="18" rx="3"/><circle cx="8" cy="9" r="2"/><path d="m3 19 5-5 3 3 6-7 5 6"/>
+  {% else %}
+  <rect x="5" y="2" width="15" height="20" rx="2"/><path d="M3 7h4M3 12h4M3 17h4M11 8h5M11 13h4"/>
+  {% endif %}
+</svg>
+{% endmacro %}
+{% block content %}
+<div class="easy-home">
+  <h1>今天想做什么？</h1>
+  <nav aria-label="简易版主导航">
+    {% if continuing and continuing.state=='active' %}
+    <a class="btn-primary easy-task" href="{{ url_for('interview.detail',family_id=family.id,session_id=continuing.id) }}">
+      {{ symbol('tell') }}继续上次讲述
+    </a>
+    {% else %}
+    <form method="post" action="{{ url_for('interview.action',family_id=family.id,session_id=continuing.id) if continuing else url_for('interview.new',family_id=family.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if continuing %}
+      <input type="hidden" name="revision" value="{{ continuing.revision }}">
+      <input type="hidden" name="action" value="resume">
+      {% else %}
+      <input type="hidden" name="nonce" value="{{ nonce }}">
+      <input type="hidden" name="topic" value="free">
+      <input type="hidden" name="recording_mode" value="self">
+      {% endif %}
+      <button class="btn-primary easy-task" type="submit">{{ symbol('tell') }}{{ '继续上次讲述' if continuing else '讲故事' }}</button>
+    </form>
+    {% endif %}
+    {% for key, label in [('listen','听故事'),('photos','看照片'),('records','我的记录')] %}
+    <a class="btn-secondary easy-task" href="{{ url_for('easy.'+key,family_id=family.id) }}">{{ symbol(key) }}{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <p class="hint">录音和回答先只给您自己看。</p>
+  <a class="easy-other" href="{{ url_for('interview.new',family_id=family.id,options=1 if not continuing else none) }}">{{ '另讲一段新故事' if continuing else '选话题或陪家人讲' }}</a>
+</div>
+{% endblock %}

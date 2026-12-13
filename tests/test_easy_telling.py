@@ -67,3 +67,23 @@ def test_easy_accompany_notice_keeps_speaker_consent_and_unavailable_asr_clear(a
     assert '请先向讲述者说明并取得同意' in html
     assert '转文字暂未开通；录音仍可保存和回听' in html
     assert 'data-record-choice="asr"' not in html
+
+
+def test_easy_home_quick_start_is_private_and_safe_to_repeat(app, client, login):
+    from models import InterviewSession
+
+    app.config['EASY_ENABLED'] = True
+    login('member-a')
+    home = client.get('/easy?family_id=a').get_data(as_text=True)
+    assert 'action="/easy/f/a/interview/new"' in home
+    assert get_session().query(InterviewSession).count() == 0
+    data = dict(re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)"', home))
+    route = '/easy/f/a/interview/new'
+    assert client.post(route, data={**data, 'csrf_token': ''}).status_code == 400
+    assert client.post('/easy/f/b/interview/new', data=data).status_code == 404
+    result = client.post(route, data=data)
+    assert result.status_code == 302 and result.location.startswith('/easy/f/a/interview/')
+    assert client.post(route, data=data).location == result.location
+    row = get_session().query(InterviewSession).one()
+    assert (row.user_id, row.topic, row.recording_mode) == ('member-a', 'free', 'self')
+    assert not row.ai_consent and not row.narrator_id and not row.subject_id

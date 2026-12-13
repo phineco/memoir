@@ -1,4 +1,5 @@
 """Task-focused elder pages share the same private services and permissions."""
+import secrets
 from urllib.parse import urlsplit,urlunsplit
 
 from flask import Blueprint,abort,current_app,redirect,render_template,request,session,url_for
@@ -36,7 +37,7 @@ def index():
     if response:return response
     row=get_session().query(InterviewSession).filter_by(family_id=family.id,user_id=_current_user().id,del_flag=0).filter(
         InterviewSession.state.in_(('active','paused'))).order_by(InterviewSession.update_date.desc(),InterviewSession.id).first()
-    return render_template('easy_home.html',family=family,continuing=row)
+    return render_template('easy_home.html',family=family,continuing=row,nonce=secrets.token_urlsafe(24))
 
 
 @bp.get('/easy/')
@@ -54,10 +55,11 @@ def records():
     family,response=selected()
     if response:return response
     s=get_session();uid=_current_user().id
+    from interviewing import TOPICS
     interviews=s.query(InterviewSession).filter_by(family_id=family.id,user_id=uid,del_flag=0).filter(InterviewSession.state!='deleted').order_by(InterviewSession.update_date.desc()).limit(20).all()
     materials=s.query(OrganizeRecord).filter_by(family_id=family.id,user_id=uid,del_flag=0,story_id=None).order_by(OrganizeRecord.update_date.desc()).limit(20).all()
     drafts=s.query(Interview).filter_by(family_id=family.id,author_id=uid,del_flag=0,publish_status='draft').order_by(Interview.update_date.desc()).limit(20).all()
-    return render_template('easy_records.html',family=family,interviews=interviews,materials=materials,drafts=drafts)
+    return render_template('easy_records.html',family=family,interviews=interviews,materials=materials,drafts=drafts,topics=TOPICS)
 
 
 @bp.get('/easy/tell')

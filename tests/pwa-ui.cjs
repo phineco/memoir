@@ -9,6 +9,10 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
   const audio='/f/ui/interview/pwa-session/audio/'+'d'.repeat(64),photo='/f/ui/album/'+'c'.repeat(32)+'/image';
   for(const path of ['/easy/records','/easy/f/ui/interview/pwa-session',audio,photo])assert.equal(await page.evaluate(async url=>(await fetch(url,{cache:'no-store'})).status,path),200);
+  await page.getByRole('link',{name:'看照片'}).click();
+  await page.locator('.easy-photo-link img').click();
+  assert.equal(new URL(page.url()).pathname,'/easy/f/ui/photo/'+'c'.repeat(32));
+  await page.getByRole('link',{name:'回首页'}).click();
   const keys=()=>page.evaluate(async()=>{const rows=[];for(const name of await caches.keys())for(const request of await (await caches.open(name)).keys())rows.push(new URL(request.url).pathname);return rows;});
   const paths=await keys();assert(paths.length>=21);assert(paths.every(p=>p.startsWith('/static/dist/')||p.startsWith('/static/icons/')||p==='/static/easy-offline.html'));
   await page.goto(base+'/easy/f/ui/organize/new');await page.locator('[name=content]').fill('尚未保存的原稿');
