@@ -1530,14 +1530,6 @@ def _set_spouse(s, family_id, p, new_spouse_id):
     return None
 
 
-def _next_person_id(family_id):
-    s = _s()
-    ids = [r[0] for r in s.query(Person.id).filter(
-        Person.family_id == family_id, Person.id.like("p%")).all()]
-    nums = [int(i[1:]) for i in ids if i[1:].isdigit()]
-    return f"p{max(nums) + 1 if nums else 1:02d}"
-
-
 def _tree_persons(family_id):
     return _s().query(Person).filter_by(family_id=family_id, del_flag=0)\
         .order_by(Person.sort).all()
@@ -1604,7 +1596,7 @@ def tree_add(family_id):
                                    me=me, error="日期或排序有误：" + str(exc),
                                    form=request.form, mode="add")
         p = Person(
-            id=_next_person_id(family_id), family_id=family_id,
+            id=new_id(), family_id=family_id,
             parent_id=parent.id if parent else "0",
             parent_ids=(parent.parent_ids + parent.id + ",") if parent else "0,",
             name=name, aliases=aliases,

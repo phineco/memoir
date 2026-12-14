@@ -94,3 +94,14 @@ def test_create_link_requires_administrator(client, login):
     login('member-a')
     assert client.get('/f/a/tree/add').status_code == 403
     assert client.post('/f/a/tree/add', data={'name': 'No Permission', 'link_user_id': 'member-a'}).status_code == 403
+
+
+def test_new_people_have_independent_ids_across_families(client, login):
+    from models import Person, get_session
+    for family in ('a', 'b', 'a'):
+        login('owner-' + family)
+        response = client.post(f'/f/{family}/tree/add', data={'name': '同名测试'})
+        assert response.status_code == 302
+    rows = get_session().query(Person).filter_by(name='同名测试').all()
+    assert sorted(p.family_id for p in rows) == ['a','a','b']
+    assert len({p.id for p in rows}) == 3
