@@ -3,7 +3,7 @@
 {% block nav %}{% include "_family_nav.html" %}{% endblock %}
 {% block content %}
 <div class="page-return"><a data-restore-list href="{{ back_url(url_for('main.stories',family_id=family.id)) }}">← {{ return_label('返回故事') }}</a></div>
-<h1>《{{ iv.topic or '未命名' }}》</h1>
+<h1 class="reading-title">《{{ iv.topic or '未命名' }}》</h1>
 {% if me and iv.author_id == me.id and (iv.publish_status or 'published') == 'draft' %}
 <p><span class="badge-draft">草稿 · 仅你可见</span> <a href="{{ url_for('main.edit_article', family_id=family.id, interview_id=iv.id) }}" class="btn-small btn-secondary">✏️ 继续编辑</a></p>
 {% elif (iv.visibility or 'public') == 'private' %}
@@ -11,6 +11,17 @@
 {% elif (iv.visibility or 'public') == 'specific' %}
 <p><span class="badge-draft">👥 仅指定人可见</span></p>
 {% endif %}
+<div class="story-tools">
+{% set ra_prefix = 'story' %}{% set ra_label = '朗读全文' %}{% set ra_target = 'articleBody' %}
+{% if voice_enabled %}{% include '_voice_player.html' %}{% else %}{% include '_read_aloud.html' %}{% endif %}
+{% include '_reading_controls.html' %}
+</div>
+<h2 class="sr-only">故事正文</h2>
+<div class="prose article-body" id="articleBody">
+{% if draft %}{% if draft.content and draft.content.lstrip().startswith('<') %}{{ article_html(draft.content,family.id) | safe }}{% else %}{% for para in draft.content.split("\n\n") %}{% if para.strip() %}<p>{{ para }}</p>{% endif %}{% endfor %}{% endif %}{% else %}<p class="hint">暂无初稿。</p>{% endif %}
+</div>
+
+{% if voice_authorized and voice_can_authorize %}<form method="post" action="{{ url_for('voices.withdraw_story',family_id=family.id,story_id=iv.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-secondary" type="submit">停止本版本的合成朗读</button><p class="hint">立即停止新的播放与合成，后台清理本故事的缓存音频，不删除家人的音色。</p></form>{% endif %}
 {% if can_edit %}<div class="form-actions"><a class="btn-secondary" href="{{ url_for('main.edit_article',family_id=family.id,interview_id=iv.id) }}">编辑故事</a><a class="btn-secondary" href="{{ url_for('main.story_history',family_id=family.id,interview_id=iv.id) }}">历次版本</a></div>{% endif %}
 <p class="hint">🎙️ 讲述者：{% if narrator %}<a href="{{ url_for('main.person_page', family_id=family.id, person_id=narrator.id) }}">{{ narrator.name }}</a>{% else %}—{% endif %} · 讲述对象：{% if person %}<a href="{{ url_for('main.person_page', family_id=family.id, person_id=person.id) }}">{{ person.name }}</a>{% else %}—{% endif %} · {{ iv.publication_time.strftime('%Y-%m-%d') if iv.publication_time else '' }}{% if iv.publish_status == 'draft' %}（草稿创建时间）{% elif iv.publication_time_inferred %}（录入时间，发布时点待核实）{% else %}（首次发布）{% endif %}</p>
 <div class="engagement">
@@ -24,15 +35,6 @@
   </span>{% endif %}
 </div>
 
-<h2>故事正文</h2>
-{% set ra_prefix = 'story' %}{% set ra_label = '朗读全文' %}{% set ra_target = 'articleBody' %}
-{% if voice_enabled %}{% include '_voice_player.html' %}{% else %}{% include '_read_aloud.html' %}{% endif %}
-{% if voice_authorized and voice_can_authorize %}<form method="post" action="{{ url_for('voices.withdraw_story',family_id=family.id,story_id=iv.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-secondary" type="submit">停止本版本的合成朗读</button><p class="hint">立即停止新的播放与合成，后台清理本故事的缓存音频，不删除家人的音色。</p></form>{% endif %}
-{% include '_reading_controls.html' %}
-<div class="prose article-body" id="articleBody">
-{% if draft %}{% if draft.content and draft.content.lstrip().startswith('<') %}{{ article_html(draft.content,family.id) | safe }}{% else %}{% for para in draft.content.split("\n\n") %}{% if para.strip() %}<p>{{ para }}</p>{% endif %}{% endfor %}{% endif %}{% else %}<p class="hint">暂无初稿。</p>{% endif %}
-</div>
-
 <h2>✨ 原话金句</h2>
 <ul class="quotes">
 {% for q in quotes %}<li>"{{ q.text }}"</li>{% else %}<li class="hint">暂无。</li>{% endfor %}
@@ -41,7 +43,7 @@
 <h2 id="verification">❓ 待核实</h2>
 <ul>
 {% for v in verifs %}
-  <li>{{ '✅' if v.status == 'resolved' else '⏳' }} 「{{ v.text }}」→ {{ v.reason }}
+  <li>{{ '✅' if v.status == 'resolved' else '⏳' }} 「{{ v.text }}」{% if v.reason %} → {{ v.reason }}{% endif %}
       {% if v.correction %}<br><span class="correction">修正：{{ v.correction }}</span>{% endif %}</li>
 {% else %}<li class="hint">暂无。</li>{% endfor %}
 </ul>
