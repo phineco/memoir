@@ -1,6 +1,8 @@
 {% extends 'easy_base.html' %}
 {% block title %}我的记录 · 家音{% endblock %}
 {% block content %}
+{% from '_record_step.html' import interview_card, next_link with context %}
+
 {% macro pager(name) %}
 {% set page,pages=paging[name] %}{% if pages>1 %}<nav class="form-actions">
 {% if page>1 %}<a class="btn-secondary" href="{{ page_url(name,page-1) }}">上一页</a>{% endif %}
@@ -9,25 +11,22 @@
 </nav>{% endif %}{% endmacro %}
 <h1>我的记录</h1>
 {% if interviews or materials or drafts %}
-<p class="hint">只有您能看到这些记录。</p>
+<p class="hint">采访、原稿和草稿只有您能看。已发布故事按所选范围分享。</p>
 {% if interviews %}
 <h2 id="interviews">讲述记录</h2>
 {% for row in interviews %}
-  <section class="disclosure easy-entry">
-    <strong>{{ row.narrator_label or topics.get(row.topic, ('讲故事',))[0] }}</strong>
-    <p class="hint">{{ row.update_date.strftime('%Y年%m月%d日 %H:%M') if row.update_date else '' }}
-      {{ {'active':'进行中','paused':'已暂停','ended':'已结束','deleting':'正在删除','deleting_run':'正在删除','delete_failed':'清理待重试'}.get(row.state,row.state) }}</p>
-    <a class="btn-secondary" href="{{ url_for('interview.detail',family_id=family.id,session_id=row.id) }}">{{ '继续讲述' if row.state in ['active','paused'] else '查看记录' }}</a>
-  </section>
+  {{ interview_card(row, row.narrator_label or topics.get(row.topic, ('讲故事',))[0]) }}
 {% endfor %}
 {{ pager('interviews') }}
 {% endif %}
 {% if materials %}
-<h2 id="materials">待整理的文字</h2>
+<h2 id="materials">其他整理记录</h2>
 {% for row in materials %}
   <section class="disclosure easy-entry">
-    <strong>{{ row.topic or '未命名原稿' }}</strong>
-    <a class="btn-secondary" href="{{ url_for('organize.detail',family_id=family.id,record_id=row.id) }}">{{ '继续核对' if row.preview else '整理成文' }}</a>
+    {% set step = steps[(row.family_id,row.id)] %}
+    <strong>{{ (step.story.topic if step.story else row.topic) or '未命名原稿' }}</strong>
+    {{ next_link(step) }}
+    {% if step.story and step.story.publish_status != 'draft' %}<a class="btn-secondary" href="{{ url_for('organize.detail',family_id=row.family_id,record_id=row.id) }}">整理原稿</a>{% endif %}
   </section>
 {% endfor %}
 {{ pager('materials') }}

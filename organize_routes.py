@@ -41,10 +41,10 @@ def index(family_id=None):
     s = get_session()
     query = s.query(OrganizeRecord).filter_by(user_id=me.id, del_flag=0).filter(
         OrganizeRecord.family_id.in_([family.id] if family else list(by_id)))
-    from record_pages import paginate
+    from record_pages import next_steps, paginate
     entries, page, pages = paginate(query, OrganizeRecord)
     rows = [(r, by_id[r.family_id]) for r in entries]
-    return render_template('organize_list.html', family=family, families=families, rows=rows, page=page, pages=pages,
+    return render_template('organize_list.html', family=family, families=families, rows=rows, steps=next_steps(s,me.id,materials=entries), page=page, pages=pages,
                            page_url=lambda value: url_for('organize.index', family_id=family_id, page=value))
 
 
@@ -87,20 +87,25 @@ def material_page(family_id, record_id=None, action_error=None):
             error, status = exc.description, exc.code
     people = s.query(Person).filter_by(family_id=family_id, del_flag=0).order_by(Person.sort, Person.name).all()
     saved_story=s.query(Interview).filter_by(id=record.story_id,family_id=family_id,author_id=me.id,del_flag=0).first() if record and record.story_id else None
-    photo = None
+    photo = source_session = saved_text = None
     if record:
         from models import InterviewSession
         from interviewing import photo_hint
-        hint = s.query(InterviewSession.photo_hint_id).filter_by(record_id=record.id,
-            family_id=family_id,user_id=me.id,del_flag=0,state='ended').scalar()
-        photo = photo_hint(s,family_id,hint)
+        source_session = s.query(InterviewSession.id, InterviewSession.photo_hint_id).filter_by(record_id=record.id,
+            family_id=family_id,user_id=me.id,del_flag=0,state='ended').first()
+        if source_session:
+            photo = photo_hint(s, family_id, source_session.photo_hint_id)
+        if saved_story and saved_story.publish_status == 'draft':
+            from models import Draft
+            saved_text = s.query(Draft.content).filter_by(interview_id=saved_story.id,
+                is_current=True, del_flag=0).order_by(Draft.version.desc()).first()
     import organize_jobs
     from people_suggestions import source_context
     followup=source_context(s,record)
     from plan_suggestions import options
     plan_options=options(s,record)
     task = s.query(OrganizeTask).filter_by(record_id=record.id, user_id=me.id).order_by(OrganizeTask.create_date.desc(), OrganizeTask.id.desc()).first() if record else None
-    return render_template('organize.html', photo_hint=photo, family=family, record=record, values=values,
+    return render_template('organize.html', source_session=source_session, saved_text=saved_text, photo_hint=photo, family=family, record=record, values=values,
         error=error, saved_story=saved_story, followup=followup, plan_options=plan_options, people=people, task=task, task_message=organize_jobs.MESSAGES.get(task.status) if task else None,
         ai_enabled=organize_jobs.enabled(), preview_values=request.form if action_error else {}, nonce=values.get('nonce') or secrets.token_urlsafe(24),
         notice='原稿已保存，仅自己可见。' if request.args.get('saved') == '1' else {

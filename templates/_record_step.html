@@ -1,0 +1,30 @@
+{% macro next_link(step) %}
+{% set record, story = step.record, step.story %}
+{% if story and story.publish_status != 'draft' %}
+  {% set target = url_for('easy.story',family_id=record.family_id,story_id=story.id) if easy_mode else url_for('main.story_detail',family_id=record.family_id,interview_id=story.id) %}
+{% elif story and not easy_mode %}
+  {% set target = url_for('main.edit_article',family_id=record.family_id,interview_id=story.id) %}
+{% else %}
+  {% set target = url_for('organize.detail',family_id=record.family_id,record_id=record.id) %}
+{% endif %}
+<a class="btn-primary" href="{{ target }}">{{ step.action }}</a>
+{% endmacro %}
+
+{% macro interview_card(row, label, family_name=none) %}
+{% set step = steps.get((row.family_id,row.record_id)) if row.state=='ended' else none %}
+{% set source = url_for('interview.detail',family_id=row.family_id,session_id=row.id) %}
+<section class="disclosure easy-entry">
+  <strong>{{ (step.story.topic if step.story else step.record.topic) or label if step else label }}</strong>
+  <p class="hint">{{ family_name or '' }} {{ row.update_date.strftime('%Y年%m月%d日 %H:%M') if row.update_date else '' }}
+    {{ {'active':'进行中','paused':'已暂停','ended':'讲述结束','deleting':'正在删除','deleting_run':'正在删除','delete_failed':'清理待重试'}.get(row.state,'') }}</p>
+  {% if step %}
+    {{ next_link(step) }}
+    <details><summary>原始材料</summary>
+      <a class="btn-secondary" href="{{ source }}">采访与录音</a>
+      <a class="btn-secondary" href="{{ url_for('organize.detail',family_id=row.family_id,record_id=step.record.id,_anchor='source-actions') }}">整理原稿与删除说明</a>
+    </details>
+  {% else %}
+    <a class="btn-secondary" href="{{ source }}">{{ '继续讲述' if row.state in ['active','paused'] else '查看记录' }}</a>
+  {% endif %}
+</section>
+{% endmacro %}

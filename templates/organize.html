@@ -18,6 +18,8 @@
 <h1>{{ '故事已发布' if saved_story.publish_status!='draft' else '草稿已保存' }}</h1>
 <h2>{{ saved_story.topic }}</h2>
 {% if saved_story.publish_status=='draft' %}<p>只有您自己能看。以后可在“我的记录”中继续。</p>{% endif %}
+{% if saved_text and saved_text.content %}<details class="disclosure"><summary>读一读草稿</summary>
+<article class="article-body prose">{% if saved_text.content.lstrip().startswith('<') %}{{ article_html(saved_text.content,family.id)|safe }}{% else %}<p class="whitespace-pre-wrap">{{ saved_text.content }}</p>{% endif %}</article></details>{% endif %}
 <div class="easy-actions">
 <a class="btn-primary" href="{{ url_for('easy.records',family_id=family.id) }}">回到我的记录</a>
 <a class="btn-secondary" href="{{ url_for('main.edit_article',family_id=family.id,interview_id=saved_story.id) }}">{{ '去完整版选择读者或修改' if saved_story.publish_status=='draft' else '去完整版修订' }}</a></div>
@@ -51,7 +53,8 @@
 <p class="hint">原稿版本 {{ record.revision }} · 本次记录仅自己可见 · 保存原稿不调用 AI。</p>
 {% if not easy_mode or not record.preview %}{% include "_organize_processing.html" %}{% endif %}
 {% if not easy_mode %}{% include "_organize_followups.html" %}{% endif %}
-<details class="disclosure"><summary>原材料与删除</summary><div class="form-actions"><a class="btn-secondary" href="{{ url_for('organize.export',family_id=family.id,record_id=record.id) }}">导出原稿</a></div>
+<details id="source-actions" class="disclosure"><summary>原材料与删除</summary>
+{% if source_session %}<a class="btn-secondary" href="{{ url_for('interview.detail',family_id=family.id,session_id=source_session.id) }}">查看原始采访与录音</a>{% endif %}<div class="form-actions"><a class="btn-secondary" href="{{ url_for('organize.export',family_id=family.id,record_id=record.id) }}">导出原稿</a></div>
 <p>本页只删除这份整理原稿、历史和未完成结果，并撤回尚未确认的人物/计划建议；已成稿故事和已确认人物独立保留。若来自采访，原始采访和录音请回“我的采访”单独删除。</p>
 <form method="post" action="{{ url_for('organize.remove',family_id=family.id,record_id=record.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label class="check"><input type="checkbox" name="confirm" value="yes" required>确认删除此整理原稿及历史{% if record.story_id %}，保留关联故事{% endif %}</label><button class="btn-danger" type="submit">删除整理原稿</button></form></details>
 {% endif %}

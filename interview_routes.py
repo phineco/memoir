@@ -36,10 +36,10 @@ def index(family_id=None):
     query = get_session().query(InterviewSession).filter_by(
         user_id=_current_user().id, del_flag=0).filter(
         InterviewSession.family_id.in_([f.id for f in families]), InterviewSession.state!='deleted')
-    from record_pages import paginate
+    from record_pages import next_steps, paginate
     rows, page, pages = paginate(query, InterviewSession)
     return render_template('interviews.html', family=family, rows=rows, families=families,
-        family_names={f.id:f.name for f in families}, page=page, pages=pages,
+        steps=next_steps(get_session(), _current_user().id, interviews=rows), family_names={f.id:f.name for f in families}, page=page, pages=pages,
         page_url=lambda n: url_for('interview.index', family_id=family_id, page=n))
 
 

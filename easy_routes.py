@@ -56,14 +56,21 @@ def records():
     if response:return response
     s=get_session();uid=_current_user().id
     from interviewing import TOPICS
-    from record_pages import paginate
+    from record_pages import next_steps, paginate
+    # Group before pagination so a linked draft never reappears on another page.
+    linked_session = s.query(InterviewSession.id).filter_by(
+        family_id=family.id, user_id=uid, del_flag=0, state='ended'
+    ).filter(InterviewSession.record_id == OrganizeRecord.id).exists()
+    linked_record = s.query(OrganizeRecord.id).filter_by(
+        family_id=family.id, user_id=uid, del_flag=0
+    ).filter(OrganizeRecord.story_id == Interview.id).exists()
     groups = {
         'interviews': (InterviewSession, s.query(InterviewSession).filter_by(
             family_id=family.id,user_id=uid,del_flag=0).filter(InterviewSession.state!='deleted')),
         'materials': (OrganizeRecord, s.query(OrganizeRecord).filter_by(
-            family_id=family.id,user_id=uid,del_flag=0,story_id=None)),
+            family_id=family.id,user_id=uid,del_flag=0).filter(~linked_session)),
         'drafts': (Interview, s.query(Interview).filter_by(
-            family_id=family.id,author_id=uid,del_flag=0,publish_status='draft')),
+            family_id=family.id,author_id=uid,del_flag=0,publish_status='draft').filter(~linked_record)),
     }
     rows, paging = {}, {}
     for name,(model,query) in groups.items():
@@ -73,7 +80,8 @@ def records():
         args = {k:p for k,(p,_) in paging.items() if p>1}
         args[group] = number
         return url_for('easy.records',family_id=family.id,_anchor=group,**args)
-    return render_template('easy_records.html',family=family,topics=TOPICS,paging=paging,page_url=page_url,**rows)
+    return render_template('easy_records.html',family=family,topics=TOPICS,paging=paging,page_url=page_url,
+        steps=next_steps(s,uid,rows["interviews"],rows["materials"]),**rows)
 
 
 @bp.get('/easy/tell')

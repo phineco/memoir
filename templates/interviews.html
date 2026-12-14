@@ -1,6 +1,8 @@
 {% extends 'easy_base.html' if easy_mode else 'base.html' %}{% block title %}我的采访{% endblock %}{% block nav %}{% if family %}{% include '_family_nav.html' %}{% endif %}{% endblock %}{% block content %}
+{% from '_record_step.html' import interview_card, next_link with context %}
+
 <div class="page-heading"><h1>我的采访</h1><p class="hint">只有您能查看这些原材料。按最近更新排列，每页 20 段。</p></div>{% include '_record_scope.html' %}<div class="form-actions">{% for f in families %}<a class="btn-primary" href="{{ url_for('interview.new',family_id=f.id) }}">{{ ('在'+f.name+'讲故事') if not family else '开始新采访' }}</a>{% endfor %}<a class="btn-secondary" href="{{ url_for('organize.index',family_id=family.id if family else none) }}">整理记录</a></div>
-{% for row in rows %}<section class="disclosure"><h2>{{ row.narrator_label or '我的采访' }}</h2><p>{{ family_names[row.family_id] }} · {{ {'active':'进行中','paused':'已暂停','ended':'本段已结束'}.get(row.state,row.state) }} · {{ row.update_date.strftime('%Y-%m-%d') if row.update_date else '' }}</p><a class="btn-secondary" href="{{ url_for('interview.detail',family_id=row.family_id,session_id=row.id) }}">{{ '继续' if row.state!='ended' else '查看记录' }}</a></section>{% else %}<p class="hint">还没有采访，可以从一个短问题开始。</p>{% endfor %}
+{% for row in rows %}{{ interview_card(row, row.narrator_label or '我的采访', family_names[row.family_id]) }}{% else %}<p class="hint">还没有采访，可以从一个短问题开始。</p>{% endfor %}
 {% if pages>1 %}<nav class="form-actions" aria-label="采访分页">
 {% if page>1 %}<a class="btn-secondary" href="{{ page_url(page-1) }}">上一页</a>{% endif %}
 第 {{ page }} / {{ pages }} 页

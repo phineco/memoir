@@ -62,3 +62,45 @@ def test_easy_reading_reuses_story_visibility_and_excludes_drafts(client,login,a
         assert response.status_code==200 and 'no-store' in response.headers['Cache-Control']
     assert '当前版本' not in client.get('/easy').get_data(as_text=True)
     assert '版本：' in client.get('/easy/help').get_data(as_text=True)
+
+
+def test_record_steps_only_follow_exact_private_links(app, client, login):
+    from models import OrganizeRecord, Interview
+    app.config['EASY_ENABLED'] = True
+    login('member-a')
+    s = get_session()
+    sid = interviewing.start(s,'a','member-a',{},'next-steps').id
+    interviewing.answer(s,'a','member-a',sid,1,'saved-test','只有我知道的故事。')
+    rid = interviewing.finish(s,'a','member-a',sid,2).record_id
+    topic = s.get(OrganizeRecord,rid).topic
+    other_id = organizing.create(s,'a','member-a',{'content':'另一段','topic':topic}).id
+    path = '/easy/f/a/organize/'+rid
+    listing = client.get('/easy/records').text
+    assert listing.count('整理成文') == 2 and path in listing and other_id in listing
+    data = {k:re.search(r'name="'+k+r'" value="([^"]+)"', client.get(path).text)[1]
+            for k in ('csrf_token','nonce')}
+    assert client.post(path+'/action', data=dict(data,action='manual',revision=1,preview_revision=0)).status_code==302
+    assert client.get('/easy/records').text.count('继续核对') == 1
+    assert client.post(path+'/action',data=dict(data,action='confirm',revision=1,preview_revision=1,confirm_review='yes')).location==path
+    story_id = get_session().get(OrganizeRecord,rid).story_id
+    for url in ('/easy/records','/account/interviews','/account/organize'):
+        assert client.get(url).text.count('查看草稿') == 1
+    assert '打开草稿（完整版）' not in client.get('/easy/records').text
+    assert '只有我知道的故事' in client.get(path).text
+    assert sid in client.get(path).text
+    login('owner-a')
+    for url in ('/easy/records','/account/interviews','/account/organize'):
+        html = client.get(url).text
+        assert all(key not in html for key in (sid, rid, other_id, story_id))
+    assert client.get(path).status_code == 404
+    login('member-a')
+    s = get_session()
+    s.get(Interview, story_id).publish_status = 'published'
+    s.commit()
+    assert '/easy/f/a/story/'+story_id in client.get('/easy/records').text
+    s = get_session()
+    s.get(Interview, story_id).publish_status = 'draft'
+    s.get(OrganizeRecord,rid).del_flag = 1
+    s.commit()
+    html = client.get('/easy/records').text
+    assert story_id in html and sid in html and rid not in html
