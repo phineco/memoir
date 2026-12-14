@@ -290,13 +290,18 @@ def edit(family_id,photo_id):
 
 def remove_photo(family,photo):
     if photo.uploaded_by!=_current_user().id and not _is_admin(family,_current_user()):abort(403)
+    if request.form.get('confirm_remove') != 'yes':
+        abort(400, '请从照片详情确认移除整张照片。')
     # Deny every reference immediately even if object cleanup needs a retry.
     photo.del_flag=1;photo.update_by=_current_user().id;photo.update_date=local_now();get_session().commit()
     try:
         if photo.storage_path:
             get_storage().delete(photo.storage_path)
             if photo.storage_path.startswith('album/'):get_storage().delete(thumb_key(photo.storage_path))
-    except Exception:current_app.logger.warning('album removed; private storage cleanup needed')
+    except Exception as error:
+        from observability import record_error
+        record_error(error, kind='album_cleanup')
+        current_app.logger.warning('album cleanup pending photo_id=%s', photo.id)
 
 
 @bp.post('/f/<family_id>/album/<photo_id>/delete')

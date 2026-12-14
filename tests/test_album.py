@@ -103,7 +103,7 @@ def test_edit_delete_roles_csrf_and_stale_metadata(store,client,login):
     login('owner-a');csrf=token(client)
     # The owner can manage another member's photo; edit still requires metadata.
     assert client.get(path+'/edit').status_code==200
-    assert client.post(path+'/delete',data={'csrf_token':csrf}).status_code==302
+    assert client.post(path+'/delete',data={'csrf_token':csrf,'confirm_remove':'yes'}).status_code==302
     assert client.get(path+'/image').status_code==404 and client.get(path).status_code==404
     assert not list(Path(store.upload_dir).rglob('*.jpg'))
 
@@ -112,7 +112,7 @@ def test_ordinary_member_cannot_manage_others_photo(store,client,login):
     login();upload(client,token(client));pid=photo().id
     login('member-a');csrf=token(client)
     assert client.get('/f/a/album/'+pid+'/edit').status_code==403
-    assert client.post('/f/a/album/'+pid+'/delete',data={'csrf_token':csrf}).status_code==403
+    assert client.post('/f/a/album/'+pid+'/delete',data={'csrf_token':csrf,'confirm_remove':'yes'}).status_code==403
     assert client.get('/f/a/album/'+pid+'/image').status_code==200
 
 
@@ -131,7 +131,7 @@ def test_embedding_survives_save_revision_and_removal_without_external_images(st
     response=client.post(edit,data=dict(topic='看图说故事',content=html,base_version='1',visibility='private',revision_reason='保留照片'))
     assert response.status_code==302
     assert src in client.get('/f/a/story/'+iv.id+'/history').get_data(as_text=True)
-    assert client.post('/f/a/album/'+pid+'/delete',data={'csrf_token':csrf}).status_code==302
+    assert client.post('/f/a/album/'+pid+'/delete',data={'csrf_token':csrf,'confirm_remove':'yes'}).status_code==302
     body=client.get('/f/a/story/'+iv.id).get_data(as_text=True)
     assert '照片已移除或不可用' in body and f'src="{src}"' not in body and '文字不变' in body
 
@@ -149,7 +149,7 @@ def test_missing_thumbnail_falls_back_and_object_failure_revokes_access(store,cl
     store.delete(thumb_key(p.storage_path))
     assert client.get(src+'?size=thumb').status_code==200
     monkeypatch.setattr(store,'delete',lambda key:(_ for _ in ()).throw(RuntimeError('storage unavailable')))
-    assert client.post('/f/a/album/'+p.id+'/delete',data={'csrf_token':csrf}).status_code==302
+    assert client.post('/f/a/album/'+p.id+'/delete',data={'csrf_token':csrf,'confirm_remove':'yes'}).status_code==302
     assert client.get(src).status_code==404
 
 
@@ -199,7 +199,7 @@ def test_upload_csrf_size_and_storage_failure_are_recoverable(store,app,client,l
 def test_deleted_photo_does_not_block_later_story_text_edits(store,client,login):
     login();csrf=token(client);upload(client,csrf);pid=photo().id
     image=f'<img src="/f/a/album/{pid}/image" alt="old">'
-    client.post('/f/a/album/'+pid+'/delete',data={'csrf_token':csrf})
+    client.post('/f/a/album/'+pid+'/delete',data={'csrf_token':csrf,'confirm_remove':'yes'})
     response=client.post('/f/a/story/public-a/edit',data=dict(topic='Continued',content='<p>New text</p>'+image,base_version='1',visibility='public',revision_reason='After photo removal'))
     assert response.status_code==302
     draft=get_session().query(Draft).filter_by(interview_id='public-a',is_current=True).one()
@@ -327,3 +327,18 @@ def test_backend_initialization_failures_are_safely_diagnosed(store,client,login
     assert failure['error_type']==type(error).__name__ and failure['stack']
     assert failure['request_id']==result.headers['X-Request-ID']
     assert str(error) not in caplog.text and str(error) not in result.get_data(as_text=True)
+
+
+def test_person_unlink_preserves_image_and_story(store,client,login):
+    login()
+    csrf=token(client)
+    upload(client,csrf,person_id='pa')
+    pid=photo().id
+    image=f'/f/a/album/{pid}/image'
+    story=client.post('/f/a/write',data=dict(topic='照片',content=f'<p>文字<img src="{image}"></p>',visibility='public',action='publish'))
+    assert story.status_code==302
+    path=f'/f/a/person/pa/photos/{pid}/unlink'
+    assert client.post(path,data=dict(csrf_token=csrf,base_version='1')).status_code==302
+    assert photo().person_id is None and photo().metadata_version==2
+    assert client.get(image).status_code==200 and image in client.get(story.location).text
+    assert client.post(f'/f/a/album/{pid}/delete',data=dict(csrf_token=csrf)).status_code==400

@@ -1926,18 +1926,30 @@ def photo_upload(family_id, person_id):
     return upload(family_id,person_id=person_id)
 
 
-@bp.route("/f/<family_id>/person/<person_id>/photos/<photo_id>/delete",
-          methods=["POST"])
-def photo_delete(family_id, person_id, photo_id):
-    """删除照片：上传者本人或管理员可操作；存储对象一并删除。"""
+@bp.post("/f/<family_id>/person/<person_id>/photos/<photo_id>/delete")
+@bp.post("/f/<family_id>/person/<person_id>/photos/<photo_id>/unlink")
+def photo_unlink(family_id, person_id, photo_id):
     from forms import require_csrf
+    from album import photo_or_404
     require_csrf()
-    fam=_family_or_404(family_id);_person_or_404(family_id,person_id)
-    from album import photo_or_404,remove_photo
-    photo=photo_or_404(family_id,photo_id)
-    if photo.person_id!=person_id:abort(404)
-    remove_photo(fam,photo)
-    return redirect(url_for('main.person_page',family_id=family_id,person_id=person_id))
+    fam = _family_or_404(family_id)
+    _person_or_404(family_id, person_id)
+    photo = photo_or_404(family_id, photo_id)
+    if photo.person_id != person_id:
+        abort(404)
+    me = _current_user()
+    if photo.uploaded_by != me.id and not _is_admin(fam, me):
+        abort(403)
+    if request.form.get("base_version") != str(photo.metadata_version):
+        abort(409, "请重新核对人物和照片。")
+    changed = _s().query(Photo).filter_by(id=photo_id, family_id=family_id, person_id=person_id,
+        metadata_version=photo.metadata_version, del_flag=0).update(
+        dict(person_id=None, metadata_version=photo.metadata_version+1, update_by=me.id,
+             update_date=local_now()), synchronize_session=False)
+    if not changed:
+        abort(409, "照片资料已更新，请刷新后核对。")
+    _s().commit()
+    return redirect(url_for('main.person_page', family_id=family_id, person_id=person_id, section='photos'))
 
 
 @bp.route("/f/<family_id>/story/<interview_id>/comments/<comment_id>/delete",

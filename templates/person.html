@@ -48,8 +48,8 @@
     {% if ph.storage_path %}<img src="{{ url_for('album.image',family_id=family.id,photo_id=ph.id,size='thumb') }}" class="photo-img" alt="{{ ph.title or ph.caption or '家庭照片' }}" loading="lazy">{% else %}<div class="photo-ph">📷</div>{% endif %}
     <div class="photo-cap">{{ ph.photo_year or '年份未知' }} · <a href="{{ context_link(url_for('album.detail',family_id=family.id,photo_id=ph.id)) }}">{{ ph.title or ph.caption or '家庭照片' }}</a>{% if ph.location %} · {{ ph.location }}{% endif %}</div>
     {% if me and (ph.uploaded_by == me.id or is_admin) %}
-    <form method="post" action="{{ url_for('main.photo_delete', family_id=family.id, person_id=person.id, photo_id=ph.id) }}" onsubmit="return confirm('删除这张照片？')">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn-small btn-danger">删除</button>
+    <form method="post" action="{{ url_for('main.photo_unlink', family_id=family.id, person_id=person.id, photo_id=ph.id) }}" onsubmit="return confirm('只取消人物关联？家庭相册和故事仍保留照片。')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="base_version" value="{{ ph.metadata_version }}"><button type="submit" class="btn-small btn-secondary">取消人物关联</button>
     </form>
     {% endif %}
   </div>
