@@ -18,6 +18,7 @@
       </select>
     </label>
   </div>
+  {% if event and event.event_date and not event.date_precision %}<p class="hint">历史记录未标明精度。这里显示原存日期，未修改时保留原值。</p>{% endif %}
   <p class="hint">日期留空则归入"待定时间"。</p>
   <label>事件描述<br><textarea name="description" rows="4" class="full">{{ form.get('description','') if form else '' }}</textarea></label>
   <div class="form-actions">

@@ -75,6 +75,7 @@
   </div>
   <p class="hint">例如：妈妈讲外婆的故事，“讲述对象”选外婆，“讲述者”选妈妈；你仍是记录人。不确定时可以留空，以后再补。</p>
   <div class="form-row">
+    {% if edit_iv and (edit_iv.period_start or edit_iv.period_end) and not edit_iv.period_precision %}<p class="hint">历史记录未标明精度。这里显示原存日期，未修改时保留原值。</p>{% endif %}
     <label>开始日期 <input type="text" placeholder="年、年-月或年-月-日" name="period_start" value="{{ form.get('period_start','') if form else '' }}"></label>
     <label>结束日期 <input type="text" placeholder="年、年-月或年-月-日" name="period_end" value="{{ form.get('period_end','') if form else '' }}"></label>
   </div>

@@ -26,12 +26,24 @@ def known_date(value, precision, end=False):
         raise ValueError('日期不存在，请核对年月日。') from None
 
 
-def period(form):
+def existing_precision(value):
+    return value if value in ('year', 'month', 'day') else 'day'
+
+
+def period(form, story=None):
+    # Preserve stored boundaries when the user only revised the text. Historical
+    # dates can predate precision support or use different boundary conventions.
+    if story is not None and not any(k in form for k in ('period_start','period_end','period_precision')):
+        return story.period_start, story.period_end, story.period_precision
     precision = form.get('period_precision', 'day')
     start = known_date(form.get('period_start'), precision)
     end = known_date(form.get('period_end'), precision, end=True)
     if start and end and end < start:
         raise ValueError('结束日期不能早于开始日期。')
+    if story is not None and precision == existing_precision(story.period_precision):
+        if all((form.get(key) or '').strip() == date_text(getattr(story,key), precision)
+               for key in ('period_start','period_end')):
+            return story.period_start, story.period_end, story.period_precision
     return start, end, precision
 
 

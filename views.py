@@ -6,7 +6,7 @@ import re
 from flask import Blueprint, Response, abort, current_app, send_file, jsonify, redirect, render_template, request, session, stream_with_context, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from known_dates import period, known_date, date_text
+from known_dates import period, known_date, date_text, existing_precision
 from access import family_role, story_visible
 from reporting import current_period, report_period, local_now
 from legal import TERMS_VERSION, PRIVACY_VERSION, accepted_current_documents
@@ -1364,7 +1364,7 @@ def edit_article(family_id, interview_id):
         action = "publish" if was_published else request.form.get("action", "draft")
         error = _reader_error(s, family_id, me, request.form, action == "publish")
         try:
-            p_start, p_end, precision = period(request.form)
+            p_start, p_end, precision = period(request.form, iv)
         except ValueError as exc:
             error = str(exc)
         if error or not topic or not content:
@@ -1442,9 +1442,9 @@ def edit_article(family_id, interview_id):
         "topic": iv.topic or "",
         "subject_id": iv.person_id or "",
         "narrator_person_id": iv.narrator_person_id or "",
-        "period_start": date_text(iv.period_start, iv.period_precision),
-        "period_end": date_text(iv.period_end, iv.period_precision),
-        "period_precision": iv.period_precision or ("year" if iv.period_start or iv.period_end else "day"),
+        "period_start": date_text(iv.period_start, existing_precision(iv.period_precision)),
+        "period_end": date_text(iv.period_end, existing_precision(iv.period_precision)),
+        "period_precision": existing_precision(iv.period_precision),
     }
     narrator_default = s.query(Person).filter_by(
         family_id=family_id, user_id=me.id, del_flag=0).first()
@@ -2045,13 +2045,17 @@ def timeline_edit(family_id, person_id, event_id):
                                    form=request.form, mode="edit", event=e)
         date_s = request.form.get("event_date") or None
         try:
-            e.event_date = known_date(date_s, request.form.get("date_precision") or "day")
+            precision = request.form.get("date_precision") or "day"
+            event_date = known_date(date_s, precision)
+            if (precision != existing_precision(e.date_precision)
+                    or (date_s or '').strip() != date_text(e.event_date, precision)):
+                e.event_date = event_date
+                e.date_precision = precision
         except ValueError as exc:
             return render_template("timeline_form.html", family=fam, person=p,
                                    me=me, error=str(exc),
                                    form=request.form, mode="edit", event=e)
         e.title = title
-        e.date_precision = request.form.get("date_precision") or "day"
         e.description = request.form.get("description", "").strip() or None
         e.update_by = me.id
         e.update_date = datetime.datetime.now()
@@ -2060,8 +2064,8 @@ def timeline_edit(family_id, person_id, event_id):
                                 person_id=person_id, section="timeline"))
     form_data = {
         "title": e.title or "",
-        "event_date": date_text(e.event_date, e.date_precision),
-        "date_precision": e.date_precision or ("year" if e.event_date else "day"),
+        "event_date": date_text(e.event_date, existing_precision(e.date_precision)),
+        "date_precision": existing_precision(e.date_precision),
         "description": e.description or "",
     }
     return render_template("timeline_form.html", family=fam, person=p, me=me,

@@ -2,7 +2,8 @@
 import datetime
 import math
 
-from sqlalchemy import func,or_
+from calendar import monthrange
+from sqlalchemy import case, func, or_
 from flask import abort
 
 from models import Draft,Interview,Person,Quote
@@ -40,8 +41,21 @@ def search(s,family_id,me,args,visible_filter,published_only):
         q=q.filter(or_(Interview.topic.ilike(pattern,escape='\\'),drafts,quotes))
     if values['subject']:q=q.filter(Interview.person_id==values['subject'])
     if values['narrator']:q=q.filter(Interview.narrator_person_id==values['narrator'])
-    if dates['period_from']:q=q.filter(func.coalesce(Interview.period_end,Interview.period_start)>=dates['period_from'])
-    if dates['period_to']:q=q.filter(func.coalesce(Interview.period_start,Interview.period_end)<=dates['period_to'])
+    # Compare at the story's known precision, including one-sided dates.
+    for field, boundary, fallback in (
+        ('period_from', Interview.period_end, Interview.period_start),
+        ('period_to', Interview.period_start, Interview.period_end),
+    ):
+        value = dates[field]
+        if not value:
+            continue
+        lower = field == 'period_from'
+        month = value.replace(day=1 if lower else monthrange(value.year, value.month)[1])
+        year = value.replace(month=1 if lower else 12, day=1 if lower else 31)
+        cutoff = case((Interview.period_precision == 'year', year),
+                      (Interview.period_precision == 'month', month), else_=value)
+        known = func.coalesce(boundary, fallback)
+        q = q.filter(known >= cutoff if lower else known <= cutoff)
     publication=func.coalesce(Interview.published_at,Interview.create_date)
     if dates['published_from'] or dates['published_to']:
         q=q.filter(published_only())
