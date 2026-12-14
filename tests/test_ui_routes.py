@@ -49,17 +49,15 @@ def test_management_separates_tasks_and_preserves_one_time_results(client, login
     assert '账号已开通' not in client.get(response.location).get_data(as_text=True)
 
 
-def test_reset_errors_and_results_stay_with_members(client, login):
+def test_only_account_holder_can_reset_across_families(client, login):
+    from models import User
+    s=get_session()
+    s.add(FamilyMember(id='same',family_id='b',user_id='member-a',role='admin'))
+    s.commit()
     login()
-    response = client.post('/f/a/members/member/reset-password',data={'new_password':'x'})
-    assert response.location.endswith('/f/a/manage')
-    assert '新密码至少 6 位' not in client.get('/f/a/manage/accounts').get_data(as_text=True)
-    assert '新密码至少 6 位' in client.get(response.location).get_data(as_text=True)
-    response = client.post('/f/a/members/member/reset-password',data={'new_password':'new-test-password'})
-    assert '密码已重置' not in client.get('/f/a/manage/tools').get_data(as_text=True)
-    html = client.get(response.location).get_data(as_text=True)
-    assert '密码已重置' in html and 'new-test-password' in html
-    assert '密码已重置' not in client.get(response.location).get_data(as_text=True)
+    assert '协助家人找回密码' in client.get('/f/a/manage').text
+    assert client.post('/f/a/members/member/reset-password',data={'new_password':'test-password'}).status_code==403
+    assert not get_session().get(User,'member-a').password_hash
 
 
 def test_results_are_not_consumed_or_shown_in_another_family(client, login):
@@ -79,9 +77,24 @@ def test_admin_controls_match_existing_permissions(client, login):
     s.commit()
     login('outsider')
     html=client.get('/f/a/manage').get_data(as_text=True)
-    assert '/f/a/members/member/reset-password' in html
+    assert '/reset-password' not in html
     assert '/f/a/members/ma/reset-password' not in html
     assert '/f/a/members/admin-a/reset-password' not in html
     assert '/remove' not in html and 'name="login_id"' not in html
     assert client.post('/f/a/members/ma/reset-password',data={'new_password':'test-only'}).status_code == 403
     assert client.post('/f/a/members/member/remove').status_code == 403
+
+
+def test_removed_admin_rejoins_as_member(client,login):
+    from tests.test_invite_links import add_invite, confirm
+    s=get_session()
+    s.get(FamilyMember,'member').role='admin'
+    s.commit()
+    add_invite()
+    login()
+    client.post('/f/a/members/member/remove')
+    login('member-a')
+    client.get('/join/test-invite-a')
+    assert confirm(client,'/join/test-invite-a').status_code==302
+    assert get_session().get(FamilyMember,'member').role=='member'
+    assert client.get('/f/a/manage').status_code==403

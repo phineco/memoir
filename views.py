@@ -734,14 +734,8 @@ def family_manage(family_id, section):
      .order_by(FamilyMember.role).all()
     member_rows.sort(key=lambda row: ({"owner": 0, "admin": 1, "member": 2}.get(row[0].role, 3),
                                        row[1].nickname or row[1].username or row[1].id))
-    # 可重置密码的目标：创建者→所有人；管理员→普通成员
     is_owner_now = _is_owner(fam, me)
     is_admin_now = _is_admin(fam, me)
-    resettable_ids = set()
-    if me and is_admin_now:
-        for m, u in member_rows:
-            if is_owner_now or m.role == "member":
-                resettable_ids.add(u.id)
     invites = s.query(Invite).filter_by(
         family_id=family_id, del_flag=0).order_by(
         Invite.create_date.desc(), Invite.id).all()
@@ -770,12 +764,9 @@ def family_manage(family_id, section):
                            status_label=STATUS_LABEL, me=me,
                            is_admin=is_admin_now, is_owner=is_owner_now,
                            member_rows=member_rows,
-                           resettable_ids=resettable_ids,
                            invites=invites,
                            new_invite=new_invite, invite_url=_invite_url, invite_active=_invite_active,
                            created_account=take_notice("created_account", "accounts"),
-                           reset_notice=take_notice("reset_notice", "members"),
-                           reset_error=take_notice("reset_error", "members"),
                            member_form_error=take_notice("member_form_error", "accounts"))
 
 
@@ -1836,9 +1827,11 @@ def member_add(family_id):
     from models import new_id
     m = s.query(FamilyMember).filter_by(family_id=family_id, user_id=user_id).first()
     if m:
-        m.del_flag = 0
-        if m.role != "owner":
+        if m.del_flag:
+            m.role = "member"
+        elif m.role != "owner":
             m.role = role
+        m.del_flag = 0
         m.update_by = me.id
         m.update_date = datetime.datetime.now()
     else:
@@ -2242,41 +2235,10 @@ def member_create_account(family_id):
     return redirect(url_for("main.family_manage", family_id=family_id, section="accounts"))
 
 
-# ---------------- 管理员重置成员密码 ----------------
-
-@bp.route("/f/<family_id>/members/<member_id>/reset-password", methods=["POST"])
+@bp.post("/f/<family_id>/members/<member_id>/reset-password")
 def member_reset_password(family_id, member_id):
-    """忘记密码找管理员重置：创建者可重置所有人，管理员只能重置普通成员。"""
-    me = _current_user()
-    fam = _family_or_404(family_id)
-    if not _is_admin(fam, me):
-        abort(403)
-    s = _s()
-    m = s.query(FamilyMember).filter_by(id=member_id, family_id=family_id,
-                                        del_flag=0).first()
-    if not m:
-        abort(404)
-    u = s.query(User).filter_by(id=m.user_id, del_flag=0).first()
-    if not u:
-        abort(404)
-    is_owner = _is_owner(fam, me)
-    if not is_owner and m.role != "member":
-        abort(403)  # 管理员不能重置创建者/其他管理员的密码
-    new_password = request.form.get("new_password", "")
-    if len(new_password) < 6:
-        session["reset_error"] = {"family_id": family_id, "message": "新密码至少 6 位"}
-        return redirect(url_for("main.family_manage", family_id=family_id))
-    u.password_hash = generate_password_hash(new_password)
-    u.update_by = me.id
-    u.update_date = datetime.datetime.now()
-    s.commit()
-    from account_notices import store
-    try:
-        session["reset_notice"] = store(me.id, family_id, "reset_notice", {
-            "nickname":u.nickname or u.phone or u.username,"login":u.phone or u.username or "", "password":new_password})
-    except OSError:
-        session["reset_error"] = {"family_id":family_id,"message":"密码已重置，但一次性结果暂不可用；请重新设置或使用短信找回。"}
-    return redirect(url_for("main.family_manage", family_id=family_id))
+    # Old open forms must not be allowed to change a global credential.
+    abort(403, "请由账号本人在登录页使用手机号找回密码。")
 
 
 # ---------------- AI 问答 & 周报导读 ----------------
