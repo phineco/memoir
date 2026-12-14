@@ -29,7 +29,7 @@
   <button class="likebtn {{ 'liked' if ('interview', iv.id) in liked_ids else '' }}" data-type="interview" data-id="{{ iv.id }}">❤️ <span class="cnt">{{ iv.like_count or 0 }}</span> 点赞</button>
 </div>
 <div class="meta-line">
-  {% if iv.period_start or iv.period_end %}<span>📅 {{ iv.period_start.strftime('%Y') if iv.period_start else '?' }} → {{ iv.period_end.strftime('%Y') if iv.period_end else '?' }}{% if iv.period_precision == 'year' %}（年精度）{% endif %}</span>{% endif %}
+  {% if iv.period_start or iv.period_end %}<span>📅 {{ story_dates(iv) }}{% if iv.period_precision == 'year' %}（年精度）{% endif %}</span>{% endif %}
   {% if rel_rows %}<span>👥
     {% for ip, p in rel_rows %}<a href="{{ url_for('main.person_page', family_id=family.id, person_id=p.id) }}">{{ p.name }}</a>{% if ip.role == 'subject' %}（讲述对象）{% endif %}{% if not loop.last %}、{% endif %}{% endfor %}
   </span>{% endif %}

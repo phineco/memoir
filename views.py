@@ -6,6 +6,7 @@ import re
 from flask import Blueprint, Response, abort, current_app, send_file, jsonify, redirect, render_template, request, session, stream_with_context, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from known_dates import period, known_date, date_text
 from access import family_role, story_visible
 from reporting import current_period, report_period, local_now
 from legal import TERMS_VERSION, PRIVACY_VERSION, accepted_current_documents
@@ -187,7 +188,7 @@ def post_comment(family_id, interview_id):
     me = _current_user()
     if not _can_view(iv, me):
         abort(404)
-    content = request.form.get("plain_content", request.form.get("content", "")).strip()
+    content = request.form.get("content", "").strip()
     parent_id = request.form.get("parent_id", "0") or "0"
     if parent_id != "0" and not s.query(Comment).filter_by(
             id=parent_id, interview_id=interview_id, del_flag=0).first():
@@ -1211,11 +1212,12 @@ def write_article(family_id):
             abort(400, "关联人物必须属于本家庭")
         from album import clean_story_images
         content = clean_story_images(content,family_id)
-        p_start = request.form.get("period_start") or None
-        p_end = request.form.get("period_end") or None
-        precision = request.form.get("period_precision", "day")
         action = request.form.get("action", "draft")
         error = _reader_error(s, family_id, me, request.form, action == "publish")
+        try:
+            p_start, p_end, precision = period(request.form)
+        except ValueError as exc:
+            error = str(exc)
         if error or not topic or not content:
             return render_template("write.html", family=fam, persons=persons, me=me,
                                    error=error or "标题和正文不能为空",
@@ -1228,8 +1230,8 @@ def write_article(family_id):
             published_at=local_now() if action == "publish" else None,
             publish_status="published" if action == "publish" else "draft",
             narrator_person_id=(narrator_person_id if 'narrator_person_id' in request.form else narrator_default_id) or None,
-            period_start=datetime.date.fromisoformat(p_start) if p_start else None,
-            period_end=datetime.date.fromisoformat(p_end) if p_end else None,
+            period_start=p_start,
+            period_end=p_end,
             period_precision=precision,
             create_by=me.id, create_date=local_now(),
         )
@@ -1357,11 +1359,12 @@ def edit_article(family_id, interview_id):
             abort(400, "关联人物必须属于本家庭")
         from album import clean_story_images
         content = clean_story_images(content,family_id)
-        p_start = request.form.get("period_start") or None
-        p_end = request.form.get("period_end") or None
-        precision = request.form.get("period_precision", "day")
         action = "publish" if was_published else request.form.get("action", "draft")
         error = _reader_error(s, family_id, me, request.form, action == "publish")
+        try:
+            p_start, p_end, precision = period(request.form)
+        except ValueError as exc:
+            error = str(exc)
         if error or not topic or not content:
             return render_template("write.html", family=fam, persons=persons, me=me,
                                    error=error or "标题和正文不能为空", form=request.form,
@@ -1383,8 +1386,8 @@ def edit_article(family_id, interview_id):
         iv.topic = topic
         iv.person_id = subject_id
         iv.narrator_person_id = narrator_person_id
-        iv.period_start = datetime.date.fromisoformat(p_start) if p_start else None
-        iv.period_end = datetime.date.fromisoformat(p_end) if p_end else None
+        iv.period_start = p_start
+        iv.period_end = p_end
         iv.period_precision = precision
         iv.update_date = datetime.datetime.now()
         _save_visibility(s, iv, request.form, family_id, me)
@@ -1437,9 +1440,9 @@ def edit_article(family_id, interview_id):
         "topic": iv.topic or "",
         "subject_id": iv.person_id or "",
         "narrator_person_id": iv.narrator_person_id or "",
-        "period_start": iv.period_start.isoformat() if iv.period_start else "",
-        "period_end": iv.period_end.isoformat() if iv.period_end else "",
-        "period_precision": iv.period_precision or "day",
+        "period_start": date_text(iv.period_start, iv.period_precision),
+        "period_end": date_text(iv.period_end, iv.period_precision),
+        "period_precision": iv.period_precision or ("year" if iv.period_start or iv.period_end else "day"),
     }
     narrator_default = s.query(Person).filter_by(
         family_id=family_id, user_id=me.id, del_flag=0).first()
@@ -1998,10 +2001,10 @@ def timeline_add(family_id, person_id):
                                    form=request.form, mode="add")
         date_s = request.form.get("event_date") or None
         try:
-            event_date = datetime.date.fromisoformat(date_s) if date_s else None
-        except ValueError:
+            event_date = known_date(date_s, request.form.get("date_precision") or "day")
+        except ValueError as exc:
             return render_template("timeline_form.html", family=fam, person=p,
-                                   me=me, error="日期格式不对",
+                                   me=me, error=str(exc),
                                    form=request.form, mode="add")
         s.add(TimelineEvent(
             id=new_id(), family_id=family_id, person_id=person_id,
@@ -2012,7 +2015,7 @@ def timeline_add(family_id, person_id):
             create_by=me.id, create_date=datetime.datetime.now()))
         s.commit()
         return redirect(url_for("main.person_page", family_id=family_id,
-                                person_id=person_id))
+                                person_id=person_id, section="timeline"))
     return render_template("timeline_form.html", family=fam, person=p, me=me,
                            form=request.form, mode="add")
 
@@ -2038,10 +2041,10 @@ def timeline_edit(family_id, person_id, event_id):
                                    form=request.form, mode="edit", event=e)
         date_s = request.form.get("event_date") or None
         try:
-            e.event_date = datetime.date.fromisoformat(date_s) if date_s else None
-        except ValueError:
+            e.event_date = known_date(date_s, request.form.get("date_precision") or "day")
+        except ValueError as exc:
             return render_template("timeline_form.html", family=fam, person=p,
-                                   me=me, error="日期格式不对",
+                                   me=me, error=str(exc),
                                    form=request.form, mode="edit", event=e)
         e.title = title
         e.date_precision = request.form.get("date_precision") or "day"
@@ -2050,11 +2053,11 @@ def timeline_edit(family_id, person_id, event_id):
         e.update_date = datetime.datetime.now()
         s.commit()
         return redirect(url_for("main.person_page", family_id=family_id,
-                                person_id=person_id))
+                                person_id=person_id, section="timeline"))
     form_data = {
         "title": e.title or "",
-        "event_date": e.event_date.isoformat() if e.event_date else "",
-        "date_precision": e.date_precision or "day",
+        "event_date": date_text(e.event_date, e.date_precision),
+        "date_precision": e.date_precision or ("year" if e.event_date else "day"),
         "description": e.description or "",
     }
     return render_template("timeline_form.html", family=fam, person=p, me=me,
@@ -2079,7 +2082,7 @@ def timeline_delete(family_id, person_id, event_id):
     e.update_date = datetime.datetime.now()
     s.commit()
     return redirect(url_for("main.person_page", family_id=family_id,
-                            person_id=person_id))
+                            person_id=person_id, section="timeline"))
 
 
 @bp.route("/display")

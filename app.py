@@ -37,6 +37,8 @@ def create_app():
     from easy_routes import install as install_easy
     install_easy(app)
     from album import display_html
+    from known_dates import date_text, story_dates
+    app.jinja_env.globals.update(date_text=date_text, story_dates=story_dates)
     app.jinja_env.globals["article_html"]=display_html
     from person_dates import LUNAR_MONTHS, LUNAR_DAYS
     app.jinja_env.globals.update(lunar_months=LUNAR_MONTHS, lunar_days=LUNAR_DAYS)

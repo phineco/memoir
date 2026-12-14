@@ -1,6 +1,5 @@
 """One atomic draft per private material. Publishing remains an explicit story action."""
-import calendar
-import datetime
+from known_dates import parse_date
 import hashlib
 import html
 import re
@@ -89,10 +88,3 @@ def confirm(s, fid, uid, rid, source_revision, preview_revision, nonce, related_
         s.rollback()
         raise
     return story
-
-
-def parse_date(value, precision, end=False):
-    date = datetime.date.fromisoformat(value + {'year': '-01-01', 'month': '-01', 'day': ''}[precision])
-    if end and precision == 'year': return datetime.date(date.year, 12, 31)
-    if end and precision == 'month': return datetime.date(date.year, date.month, calendar.monthrange(date.year, date.month)[1])
-    return date

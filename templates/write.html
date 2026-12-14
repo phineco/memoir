@@ -50,7 +50,7 @@
   <p id="writing-question-status" class="hint" role="status" aria-live="polite"></p>
 <p id="recording-mode-help" class="hint">{% if recording_mode == 'accompany' %}边听边记，讲述的人可在“补充人物与时间”中选择；暂时没有人物也可以先保存。{% else %}写下自己的回忆，也可以记录身边的人和事。{% endif %}</p>{% endif %}
   <p class="hint">{{ '本次整理人' if edit_iv else '记录人' }}：{{ me.nickname or me.username or '我' }}。讲述者是说出这段回忆的人，可以与记录人不同。</p>
-  <details class="disclosure" id="story-details"><summary>补充人物与时间（选填）</summary>
+  <details class="disclosure" id="story-details" {% if error %}open{% endif %}><summary>补充人物与时间（选填）</summary>
   <div class="form-row">
     <label>讲述对象（这篇主要写谁）
       <select name="subject_id">
@@ -75,15 +75,15 @@
   </div>
   <p class="hint">例如：妈妈讲外婆的故事，“讲述对象”选外婆，“讲述者”选妈妈；你仍是记录人。不确定时可以留空，以后再补。</p>
   <div class="form-row">
-    <label>开始日期 <input type="date" name="period_start" value="{{ form.get('period_start','') if form else '' }}"></label>
-    <label>结束日期 <input type="date" name="period_end" value="{{ form.get('period_end','') if form else '' }}"></label>
+    <label>开始日期 <input type="text" placeholder="年、年-月或年-月-日" name="period_start" value="{{ form.get('period_start','') if form else '' }}"></label>
+    <label>结束日期 <input type="text" placeholder="年、年-月或年-月-日" name="period_end" value="{{ form.get('period_end','') if form else '' }}"></label>
   </div>
 
   <fieldset class="related-box">
     <legend>关联人物（可多选）</legend>
     <div class="checkbox-grid">
       {% for p in persons %}
-      <label class="check"><input type="checkbox" name="related_ids" value="{{ p.id }}" {% if related_ids and p.id in related_ids %}checked{% endif %}> {{ p.name }}</label>
+      <label class="check"><input type="checkbox" name="related_ids" value="{{ p.id }}" {% if p.id in (request.form.getlist('related_ids') if request.method=='POST' else related_ids or []) %}checked{% endif %}> {{ p.name }}</label>
       {% endfor %}
     </div>
   </fieldset>
