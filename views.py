@@ -187,7 +187,7 @@ def post_comment(family_id, interview_id):
     me = _current_user()
     if not _can_view(iv, me):
         abort(404)
-    content = request.form.get("content", "").strip()
+    content = request.form.get("plain_content", request.form.get("content", "")).strip()
     parent_id = request.form.get("parent_id", "0") or "0"
     if parent_id != "0" and not s.query(Comment).filter_by(
             id=parent_id, interview_id=interview_id, del_flag=0).first():
@@ -1196,7 +1196,7 @@ def write_article(family_id):
     if request.method == "POST":
         from models import new_id
         topic = request.form.get("topic", "").strip()
-        content = request.form.get("content", "").strip()
+        content = request.form.get("plain_content", request.form.get("content", "")).strip()
         # Quill 空编辑器提交的是 <p><br></p>，视为空
         if content in ("", "<p><br></p>", "<p></p>"):
             content = ""
@@ -1343,7 +1343,7 @@ def edit_article(family_id, interview_id):
             if not correction:
                 abort(409, "该建议已处理，请刷新后核对")
         topic = request.form.get("topic", "").strip()
-        content = request.form.get("content", "").strip()
+        content = request.form.get("plain_content", request.form.get("content", "")).strip()
         if content in ("", "<p><br></p>", "<p></p>"):
             content = ""
         subject_id = request.form.get("subject_id") or None

@@ -3,31 +3,32 @@
 {% block title %}{% if edit_iv %}编辑故事{% else %}写文章{% endif %} - {{ family.name }}{% endblock %}
 {% block content %}
 <link href="{{ asset_url('vendor/quill-2.0.3.snow.css') }}" rel="stylesheet">
-<div class="page-return"><a data-restore-list href="{{ back_url(url_for('main.story_detail',family_id=family.id,interview_id=edit_iv.id) if edit_iv else url_for('main.stories',family_id=family.id)) }}">← 返回</a></div>
-<h1>{% if edit_iv %}编辑故事{% else %}写故事{% endif %}</h1>
+<div class="task-row"><a data-restore-list href="{{ back_url(url_for('main.story_detail',family_id=family.id,interview_id=edit_iv.id) if edit_iv else url_for('main.stories',family_id=family.id)) }}">← 返回</a>
+<h1>{% if edit_iv %}编辑故事{% else %}写故事{% endif %}</h1></div>
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
 <form method="post" id="write-form" action="{% if edit_iv %}{{ url_for('main.edit_article', family_id=family.id, interview_id=edit_iv.id) }}{% endif %}">
   {% if not edit_iv %}
   {% set recording_mode = request.form.get('recording_mode','self') if request.method == 'POST' else request.args.get('mode','self') %}
-  <fieldset class="disclosure" id="recording-mode"><legend>这次怎么记录</legend><div class="form-row">
+  <fieldset id="recording-mode"><legend class="sr-only">这次怎么记录</legend><div class="task-row">
     <label class="check"><input type="radio" name="recording_mode" value="self" {% if recording_mode != 'accompany' %}checked{% endif %}>自己写</label>
     <label class="check"><input type="radio" name="recording_mode" value="accompany" {% if recording_mode == 'accompany' %}checked{% endif %}>陪家人记录</label>
-  </div><p id="recording-mode-help" class="hint">{% if recording_mode == 'accompany' %}边听边记，讲述的人可在“补充人物与时间”中选择；暂时没有人物也可以先保存。{% else %}写下自己的回忆，也可以记录身边的人和事。{% endif %}</p></fieldset>
-  <details class="disclosure" id="writing-questions"><summary>没想好写什么？选个小问题</summary><p class="hint">任选一个，不必回答完整；只帮助起个头，不会生成经历或替换你写的内容。</p><div class="checkbox-grid">
-    {% for key,question in writing_questions %}<button type="button" class="btn-secondary" data-writing-question="{{ key }}" data-question-text="{{ question }}">{{ question }}</button>{% endfor %}
-  </div></details>
-  <input type="hidden" name="writing_prompt" id="writing-prompt" value="{{ request.form.get('writing_prompt','') }}">
-  <p id="writing-question-status" class="hint" role="status" aria-live="polite"></p>
+  </div></fieldset>
   {% endif %}
-  <p class="hint">{{ '本次整理人' if edit_iv else '记录人' }}：{{ me.nickname or me.username or '我' }}。讲述者是说出这段回忆的人，可以与记录人不同。</p>
-  <section class="disclosure" aria-label="正文自动保留">
-    <p id="recovery-status" class="hint" role="status">输入后自动保留在当前浏览器；共用设备请在完成后清除。</p>
-    <div id="recovery-list" class="form-actions"></div>
-    <button id="recovery-clear" class="btn-small btn-secondary" type="button" hidden>清除本篇在这台设备上的临时内容</button>
-    <input id="recovery-ids" name="recovery_ids" type="hidden">
-  </section>
-  <label>标题<br><input name="topic" class="full" value="{{ form.get('topic','') if form else '' }}" required></label>
+  <div id="recovery-list" class="form-actions"></div>
+  <label><span class="sr-only">标题</span><input placeholder="故事标题" name="topic" class="full" value="{{ form.get('topic','') if form else '' }}" required></label>
 
+  <div class="task-row">
+    <span class="editor-label">正文</span>
+    <button type="button" id="voice-btn" class="voice-btn" aria-pressed="false" aria-describedby="voice-status">语音输入</button>
+  </div>
+  <p id="voice-status" class="voice-status" role="status" aria-live="polite" aria-atomic="true"></p>
+  {% include "_voice_fallback.html" %}
+<div id="editor"></div><label id="editor-fallback-label" hidden>正文<textarea id="editor-fallback" class="full" rows="10"></textarea></label>
+  <input type="hidden" name="content" id="content-input">
+  <noscript><label>正文（纯文字或原有格式）<textarea class="full" rows="8" name="plain_content">{{ request.form.get('plain_content',existing_content or '') }}</textarea></label></noscript>
+
+  <div id="editor-toolbar" role="toolbar" aria-label="正文格式">
+<button type="button" class="ql-bold" aria-label="加粗" title="加粗"></button><button type="button" class="ql-italic" aria-label="斜体" title="斜体"></button><button type="button" class="ql-list" value="bullet" aria-label="项目列表" title="项目列表"></button><button type="button" class="ql-blockquote" aria-label="引用" title="引用"></button><button type="button" class="ql-clean" aria-label="清除格式" title="清除格式"></button></div>
   <details class="disclosure" id="album-picker" data-endpoint="{{ url_for('album.choices',family_id=family.id) }}" data-initial-photo="{{ request.args.get('photo_id','') }}">
     <summary>从家庭相册选图</summary>
     <p class="hint">相册照片全家可见，插入私密文章不会改变相册权限；仅插入选中的照片，不会替换正文。</p>
@@ -37,17 +38,18 @@
     <p class="hint" id="picker-status" role="status" aria-live="polite"></p><div class="album-grid" id="picker-results"></div>
     <div class="form-actions"><button type="button" id="picker-prev" class="btn-secondary" disabled>上一页照片</button><span id="picker-page"></span><button type="button" id="picker-next" class="btn-secondary" disabled>下一页照片</button></div>
   </details>
-  <div class="editor-toolbar-row">
-    <span class="editor-label">正文</span>
-    <button type="button" id="voice-btn" class="voice-btn" aria-pressed="false" aria-describedby="voice-status">语音输入</button>
-  </div>
-  <p id="voice-status" class="voice-status" role="status" aria-live="polite" aria-atomic="true"></p>
-  {% include "_voice_fallback.html" %}
-  <div id="editor-toolbar" role="toolbar" aria-label="正文格式">
-<button type="button" class="ql-bold" aria-label="加粗" title="加粗"></button><button type="button" class="ql-italic" aria-label="斜体" title="斜体"></button><button type="button" class="ql-list" value="bullet" aria-label="项目列表" title="项目列表"></button><button type="button" class="ql-blockquote" aria-label="引用" title="引用"></button><button type="button" class="ql-clean" aria-label="清除格式" title="清除格式"></button></div>
-<div id="editor"></div><label id="editor-fallback-label" hidden>正文<textarea id="editor-fallback" class="full" rows="10"></textarea></label>
-  <input type="hidden" name="content" id="content-input">
-
+  <section class="disclosure" aria-label="正文自动保留">
+    <p id="recovery-status" class="hint" role="status">输入后自动保留在当前浏览器；共用设备请在完成后清除。</p>
+    <button id="recovery-clear" class="btn-small btn-secondary" type="button" hidden>清除本篇在这台设备上的临时内容</button>
+    <input id="recovery-ids" name="recovery_ids" type="hidden">
+  </section>
+  {% if not edit_iv %}  <details class="disclosure" id="writing-questions"><summary>没想好写什么？选个小问题</summary><p class="hint">任选一个，不必回答完整；只帮助起个头，不会生成经历或替换你写的内容。</p><div class="checkbox-grid">
+    {% for key,question in writing_questions %}<button type="button" class="btn-secondary" data-writing-question="{{ key }}" data-question-text="{{ question }}">{{ question }}</button>{% endfor %}
+  </div></details>
+  <input type="hidden" name="writing_prompt" id="writing-prompt" value="{{ request.form.get('writing_prompt','') }}">
+  <p id="writing-question-status" class="hint" role="status" aria-live="polite"></p>
+<p id="recording-mode-help" class="hint">{% if recording_mode == 'accompany' %}边听边记，讲述的人可在“补充人物与时间”中选择；暂时没有人物也可以先保存。{% else %}写下自己的回忆，也可以记录身边的人和事。{% endif %}</p>{% endif %}
+  <p class="hint">{{ '本次整理人' if edit_iv else '记录人' }}：{{ me.nickname or me.username or '我' }}。讲述者是说出这段回忆的人，可以与记录人不同。</p>
   <details class="disclosure" id="story-details"><summary>补充人物与时间（选填）</summary>
   <div class="form-row">
     <label>讲述对象（这篇主要写谁）
@@ -121,7 +123,7 @@
   <label>修订原因<input name="revision_reason" class="full" maxlength="255" value="{{ form.get('revision_reason','') if form else '' }}" {% if (edit_iv.publish_status or 'published') == 'published' %}required{% endif %}></label>
   {% if selected_correction %}<aside class="disclosure"><strong>正在处理家人建议</strong><p>{{ selected_correction.proposal }}</p><p class="hint">依据：{{ selected_correction.evidence or '未补充' }}</p><p>请修改正文并说明原因；保存成功才会标记采纳。</p></aside><input name="correction_id" type="hidden" value="{{ selected_correction.id }}">{% elif form and form.get('correction_id') %}<input name="correction_id" type="hidden" value="{{ form.get('correction_id') }}">{% endif %}
   {% endif %}
-  <div class="form-actions">
+  <div class="form-actions writing-save">
     {% if edit_iv and (edit_iv.publish_status or 'published') == 'published' %}
     <button type="submit" name="action" value="publish" class="btn-primary">保存修订</button>
     {% else %}
@@ -129,7 +131,7 @@
     <button type="submit" name="action" value="publish" class="btn-secondary">发布故事</button>
     {% endif %}
   </div>
-  <p class="hint">草稿只有你自己能看到；发布后按上面的"谁可以看"设置展示。{% if edit_iv %}每次保存会保留历史版本。{% endif %}</p>
+  <p class="hint">草稿只有你自己能看到；发布后按所选范围展示。{% if edit_iv %}每次保存会保留历史版本。{% endif %}</p>
 </form>
 
 <script src="{{ asset_url('vendor/quill-2.0.3.js') }}"></script>
