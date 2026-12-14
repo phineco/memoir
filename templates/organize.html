@@ -2,14 +2,32 @@
 {% block title %}AI 整理 · {{ family.name }}{% endblock %}
 {% block nav %}{% include "_family_nav.html" %}{% endblock %}
 {% block content %}
+{% if easy_mode %}
+<div class="easy-review">
+{% if not (record and record.story_id) %}<div class="task-row"><a href="{{ url_for('easy.records',family_id=family.id) }}">← 我的记录</a>
+<h1>{{ '核对故事' if record and record.preview else '整理讲述' }}</h1></div>{% endif %}
+{% else %}
 <div class="page-return"><a href="{{ url_for('main.stories',family_id=family.id) }}">← 返回故事</a></div>
 <div class="page-heading"><h1>{{ '整理记录' if record else '提供一段原稿' }}</h1><p class="hint">先私有保存，核对后再生成故事草稿。无需先添加人物，未发布内容不会进入家庭周报或问 AI。</p></div>
+{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if notice %}<p class="success" role="status">{{ notice }}</p>{% endif %}
 {% if record and record.story_id %}
-<section class="disclosure">{% if saved_story %}<h2>{{ '已发布故事' if (saved_story.publish_status or 'published')=='published' else '已生成故事草稿' }}</h2><p>后续请在故事中编辑或按所选范围发布；不会从这份原材料重复创建故事。</p><p class="hint">{{ ('故事范围：'+{'public':'全家可见','private':'仅自己','specific':'指定家人'}.get(saved_story.visibility or 'public','请进入故事核对')) if (saved_story.publish_status or 'published')=='published' else '草稿只向作者开放' }}</p><a class="btn-primary" href="{{ url_for('main.edit_article',family_id=family.id,interview_id=saved_story.id) }}">进入故事编辑</a>{% else %}<h2>关联故事暂不可用</h2><p>关联故事已删除或当前不可编辑，原稿仍保留；不会从旧记录重复创建故事。</p>{% endif %}</section>
+{% if easy_mode %}
+{% if saved_story %}
+<h1>{{ '故事已发布' if saved_story.publish_status!='draft' else '草稿已保存' }}</h1>
+<h2>{{ saved_story.topic }}</h2>
+{% if saved_story.publish_status=='draft' %}<p>只有您自己能看。以后可在“我的记录”中继续。</p>{% endif %}
+<div class="easy-actions">
+<a class="btn-primary" href="{{ url_for('easy.records',family_id=family.id) }}">回到我的记录</a>
+<a class="btn-secondary" href="{{ url_for('main.edit_article',family_id=family.id,interview_id=saved_story.id) }}">{{ '去完整版选择读者或修改' if saved_story.publish_status=='draft' else '去完整版修订' }}</a></div>
+{% else %}<h1>关联故事暂不可用</h1>{% endif %}
 {% else %}
-{% if easy_mode and record %}<details class="disclosure"><summary>查看或修改原稿与讲述身份</summary>{% endif %}<form data-source-editor method="post" enctype="multipart/form-data" class="disclosure">
+<section class="disclosure">{% if saved_story %}<h2>{{ '已发布故事' if (saved_story.publish_status or 'published')=='published' else '已生成故事草稿' }}</h2><p>后续请在故事中编辑或按所选范围发布；不会从这份原材料重复创建故事。</p><p class="hint">{{ ('故事范围：'+{'public':'全家可见','private':'仅自己','specific':'指定家人'}.get(saved_story.visibility or 'public','请进入故事核对')) if (saved_story.publish_status or 'published')=='published' else '草稿只向作者开放' }}</p><a class="btn-primary" href="{{ url_for('main.edit_article',family_id=family.id,interview_id=saved_story.id) }}">进入故事编辑</a>{% else %}<h2>关联故事暂不可用</h2><p>关联故事已删除或当前不可编辑，原稿仍保留；不会从旧记录重复创建故事。</p>{% endif %}</section>
+{% endif %}
+{% else %}
+{% if easy_mode and record and record.preview %}{% include "_organize_processing.html" %}{% endif %}
+{% if easy_mode and record %}<details class="disclosure" {% if error and values %}open{% endif %}><summary>查看或修改原稿与讲述身份</summary>{% endif %}<form data-source-editor {% if error and values %}data-dirty="yes" data-unsaved="yes"{% endif %} method="post" enctype="multipart/form-data" class="disclosure">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <input type="hidden" name="nonce" value="{{ nonce }}">
 {% if record %}<input type="hidden" name="revision" value="{{ values.get('revision',record.revision) }}">{% endif %}
@@ -28,11 +46,13 @@
 {% endif %}
 {% if record %}
 <p class="hint">原稿版本 {{ record.revision }} · 本次记录仅自己可见 · 保存原稿不调用 AI。</p>
-{% include "_organize_processing.html" %}{% include "_organize_followups.html" %}
+{% if not easy_mode or not record.preview %}{% include "_organize_processing.html" %}{% endif %}
+{% if not easy_mode %}{% include "_organize_followups.html" %}{% endif %}
 <details class="disclosure"><summary>原材料与删除</summary><div class="form-actions"><a class="btn-secondary" href="{{ url_for('organize.export',family_id=family.id,record_id=record.id) }}">导出原稿</a></div>
 <p>本页只删除这份整理原稿、历史和未完成结果，并撤回尚未确认的人物/计划建议；已成稿故事和已确认人物独立保留。若来自采访，原始采访和录音请回“我的采访”单独删除。</p>
 <form method="post" action="{{ url_for('organize.remove',family_id=family.id,record_id=record.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label class="check"><input type="checkbox" name="confirm" value="yes" required>确认删除此整理原稿及历史{% if record.story_id %}，保留关联故事{% endif %}</label><button class="btn-danger" type="submit">删除整理原稿</button></form></details>
 {% endif %}
+{% if easy_mode %}</div>{% endif %}
 {% endblock %}
 
 {% block script %}<script src="{{ asset_url('form-state.js') }}"></script>{% endblock %}

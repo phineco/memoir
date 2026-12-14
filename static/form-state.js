@@ -10,7 +10,19 @@
   actions.forEach(item=>item.button.disabled=item.disabled||dirty);
   const message=document.getElementById('preview-save-needed');if(message)message.hidden=!dirty;
  }
- forms.forEach(form=>{function changed(){form.dataset.dirty=snapshot(form)===initial.get(form)?'no':'yes';update();}form.addEventListener('input',changed);form.addEventListener('change',changed);});
- document.addEventListener('submit',()=>{submitted=true;});
+ forms.forEach(form=>{function changed(){form.dataset.dirty=!form.dataset.unsaved && snapshot(form)===initial.get(form)?'no':'yes';update();}form.addEventListener('input',changed);form.addEventListener('change',changed);});
+ update();
+ document.addEventListener('submit',event=>{
+  const other=forms.find(form=>form!==event.target && form.dataset.dirty==='yes');
+  if(other){
+   event.preventDefault();
+   const panel=other.closest('details');
+   if(panel)panel.open=true;
+   other.scrollIntoView({block:'center'});
+   window.alert('还有未保存的修改，请先保存当前编辑的内容。');
+   return;
+  }
+  submitted=true;
+ });
  window.addEventListener('beforeunload',e=>{if(!submitted&&forms.some(f=>f.dataset.dirty==='yes')){e.preventDefault();e.returnValue='';}});
 })();

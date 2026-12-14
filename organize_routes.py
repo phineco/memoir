@@ -151,6 +151,8 @@ def action(family_id, record_id):
             if request.form.get('confirm_review') != 'yes': abort(400, '请先确认已经核对预览。')
             story = organize_drafts.confirm(s, family_id, me.id, record_id, request.form.get('revision'),
                 request.form.get('preview_revision'), request.form.get('nonce'), request.form.getlist('related_ids'))
+            if request.path.startswith('/easy/'):
+                return redirect(url_for('organize.detail', family_id=family_id, record_id=record_id))
             return redirect(url_for('main.edit_article', family_id=family_id, interview_id=story.id))
         elif name in ('manual', 'preview'):
             args = (s, family_id, me.id, record_id, request.form.get('revision'), request.form.get('preview_revision'))

@@ -643,3 +643,10 @@ body.tree-fullscreen-open {overflow:hidden;}
 #family-people + .hint {margin:1rem 0;}
 .photo-unavailable {display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;padding:.75rem;color:var(--ink);background:var(--surface-soft);border-radius:.75rem;}
 .album-grid > .photo-unavailable {grid-column:1/-1;}
+
+.easy-review .disclosure {margin:.5rem 0;padding:.5rem;}
+.easy-review .task-row h1 {font-size:1.15rem;}
+.easy-review .form-actions {margin:.35rem 0;}
+.easy-review [name=body] {min-height:7rem;line-height:1.55;}
+.easy-review [data-preview-confirm] button {width:100%;}
+.easy-review [data-preview-confirm] .check {margin-bottom:.5rem;}

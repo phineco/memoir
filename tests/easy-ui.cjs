@@ -72,7 +72,13 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   await page.getByRole('button',{name:'继续上次讲述'}).click();
   assert(await page.locator('#record-start').isVisible());
   await page.getByRole('button',{name:'结束本段，去整理'}).click();assert(page.url().includes('/easy/f/ui/organize/'));
-  await page.getByRole('button',{name:'用当前原稿人工整理（不调用 AI）'}).click();await page.locator('[name=confirm_review]').check();await page.getByRole('button',{name:'保存为我的故事草稿'}).click();assert(page.url().includes('/edit'));
+  await page.getByRole('button',{name:'用当前原稿人工整理（不调用 AI）'}).click();await page.locator('[name=body]').fill('我核对过的故事。');
+  assert(await page.locator('[data-preview-confirm] button[type=submit]').isDisabled());
+  await page.getByRole('button',{name:'暂存核对结果'}).click();
+  await page.locator('[name=confirm_review]').check();await page.getByRole('button',{name:'保存为我的故事草稿'}).click();assert(page.url().includes('/easy/f/ui/organize/'));
+  assert(await page.getByRole('heading',{name:'草稿已保存'}).isVisible());
+  await page.getByRole('link',{name:'回到我的记录'}).click();
+  assert(page.url().includes('/easy/records'));
   assert.deepEqual(errors,[]);console.log(`Easy interview -> draft flow + ${layouts} layouts and large font passed`);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

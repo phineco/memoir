@@ -300,6 +300,8 @@ const fs = require('node:fs');
     await publicPage.locator('[name=nickname]').fill('注册协议回归');
     await publicPage.locator('#reg-pw').fill('ui-legal-test-password');
     await publicPage.getByRole('button',{name:'注册并登录',exact:true}).click();
+    await publicPage.waitForURL('**/join/ui-invite-only');
+    await publicPage.getByRole('button',{name:'确认加入'}).click();
     await publicPage.waitForURL('**/f/ui');
     await publicContext.close();
     const unavailable=await browser.newContext();

@@ -1,5 +1,6 @@
 {% if not record.story_id %}
-<section class="disclosure"><h2>整理与核对</h2>
+{% set compact = easy_mode and record.preview and record.preview_source_revision == record.revision %}
+{% if compact %}<details {% if task and task.status in ('queued','running') %}open{% endif %}><summary>整理方式与进度</summary>{% else %}<section class="disclosure"><h2>整理与核对</h2>{% endif %}
 {% if task %}<p role="status">{{ task_message }}</p><p class="hint">{{ '任务已开始处理，可能已发送 AI 并产生用量' if task.lease_token else '尚未发送 AI' }} · 原稿版本 {{ task.input_revision }}</p>
 <div class="form-actions"><a class="btn-secondary" href="{{ url_for('organize.detail',family_id=family.id,record_id=record.id) }}">查询进度</a>
 {% if task.status in ['queued','running'] %}<form method="post" action="{{ url_for('organize.action',family_id=family.id,record_id=record.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="cancel"><input type="hidden" name="task_id" value="{{ task.id }}"><button class="btn-secondary" type="submit">取消后续整理</button></form>{% endif %}</div>{% endif %}
@@ -9,28 +10,29 @@
 {% else %}<p class="hint">AI 整理尚未开通。仍可保存原稿、人工整理和生成草稿。</p>{% endif %}
 {% if not record.preview or record.preview_source_revision != record.revision %}
 <form method="post" action="{{ url_for('organize.action',family_id=family.id,record_id=record.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="manual"><input type="hidden" name="revision" value="{{ record.revision }}"><input type="hidden" name="preview_revision" value="{{ record.preview_revision }}"><button class="btn-secondary" type="submit">用当前原稿人工整理（不调用 AI）</button></form>{% endif %}
-</section>
+{% if compact %}</details>{% else %}</section>{% endif %}
 {% if record.preview %}
-<section class="disclosure"><h2>核对预览</h2><p class="hint" id="preview-save-needed" role="status" hidden>请先保存上方原稿或暂存预览修改，再执行整理和成稿。</p><p class="hint">预览版本 {{ record.preview_revision }} · 依据原稿版本 {{ record.preview_source_revision }} · 仅自己可见</p>
+<section class="disclosure">{% if not easy_mode %}<h2>核对预览</h2>{% endif %}<p class="hint" id="preview-save-needed" role="status" hidden>请先保存上方原稿或暂存预览修改，再执行整理和成稿。</p>{% if not easy_mode %}<p class="hint">预览版本 {{ record.preview_revision }} · 依据原稿版本 {{ record.preview_source_revision }} · 仅自己可见</p>{% endif %}
 {% if record.preview_source_revision != record.revision %}<p class="error">此预览依据旧原稿，不能直接成稿，请重新整理当前原稿。</p>{% endif %}
-<form data-preview-editor method="post" action="{{ url_for('organize.action',family_id=family.id,record_id=record.id) }}">
+<form data-preview-editor {% if error and request.form.get('action')=='preview' %}data-dirty="yes" data-unsaved="yes"{% endif %} method="post" action="{{ url_for('organize.action',family_id=family.id,record_id=record.id) }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="preview"><input type="hidden" name="revision" value="{{ preview_values.get('revision',record.revision) }}"><input type="hidden" name="preview_revision" value="{{ preview_values.get('preview_revision',record.preview_revision) }}">
 <label>标题<input class="full" name="title" maxlength="128" value="{{ preview_values.get('title',record.preview.title) }}" required></label>
-<label>正文<textarea class="full" name="body" maxlength="30000" rows="14" required>{{ preview_values.get('body',record.preview.body) }}</textarea></label>
-<details><summary>核对金句、疑点和关联建议</summary><p class="hint">取消勾选即删除该项。金句可修改；改写后保存为摘要，不再标为原话。建议不会直接建人物或关系。</p>
+<label>正文<textarea class="full" name="body" maxlength="30000" rows="{{ 5 if easy_mode else 14 }}" required>{{ preview_values.get('body',record.preview.body) }}</textarea></label>
+{% if not easy_mode or record.preview.quotes or record.preview.verification or record.preview.timeline or record.preview.people or record.preview.period %}
+<details {% if easy_mode and record.preview.verification %}open{% endif %}><summary>核对金句、疑点和关联建议</summary><p class="hint">取消勾选即删除该项。金句可修改；改写后保存为摘要，不再标为原话。建议不会直接建人物或关系。</p>
 {% for key,label in [('quotes','原话或摘要'),('verification','待核实'),('timeline','时间轴'),('people','人物建议')] %}
 {% for item in record.preview[key] %}<div class="disclosure"><label class="check"><input type="checkbox" name="keep_{{ key }}_{{ loop.index0 }}" value="yes" {% if not preview_values or preview_values.get('keep_'+key+'_'+loop.index0|string)=='yes' %}checked{% endif %}>保留{{ label }}</label>
 {% if key=='quotes' %}<input class="full" name="quote_{{ loop.index0 }}" maxlength="500" value="{{ preview_values.get('quote_'+loop.index0|string,item.text) }}"><p class="hint">{{ '摘要（人工改写）' if item.kind=='summary' else '原话（原稿逐字）' }}</p>
 {% elif key=='verification' %}<p>{{ item.text }}</p>{% elif key=='timeline' %}<p>{{ item.date }} · {{ item.title }}</p>{% else %}<p>{{ item.name }} · {{ item.context }}</p>{% endif %}
 <blockquote>原稿依据：{{ item.evidence }}</blockquote></div>{% endfor %}{% endfor %}
 {% if record.preview.period %}<label class="check"><input type="checkbox" name="keep_period" value="yes" checked>保留故事时间段 {{ record.preview.period.start }} 至 {{ record.preview.period.end }}</label><blockquote>{{ record.preview.period.evidence }}</blockquote>{% endif %}
-</details><div class="form-actions"><button class="btn-primary" type="submit">暂存核对结果</button></div></form>
+</details>{% endif %}<div class="form-actions"><button class="{{ 'btn-secondary' if easy_mode else 'btn-primary' }}" type="submit">暂存核对结果</button></div></form>
 {% if record.preview_source_revision == record.revision %}
 <form data-preview-confirm method="post" action="{{ url_for('organize.action',family_id=family.id,record_id=record.id) }}" class="disclosure">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="confirm"><input type="hidden" name="revision" value="{{ record.revision }}"><input type="hidden" name="preview_revision" value="{{ record.preview_revision }}"><input type="hidden" name="nonce" value="{{ nonce }}">
 <details><summary>关联已有家人（选填，需手动确认）</summary>{% for person in people %}<label class="check"><input type="checkbox" name="related_ids" value="{{ person.id }}">{{ person.name }}{% if person.relation %} · {{ person.relation }}{% endif %}</label>{% endfor %}</details>
-<p class="hint">先暂存上方修改，再保存草稿。只保存当前已暂存版本，默认仅自己；下一步进入故事编辑后，明确选择可见范围再发布。</p>
-<label class="check"><input type="checkbox" name="confirm_review" value="yes" required>我已核对暂存预览中的事实和疑点，确认生成本人草稿。</label><button class="btn-primary" type="submit">保存为我的故事草稿</button>
+{% if easy_mode %}<p class="hint">改过文字请先暂存。草稿仅您可见。</p>{% else %}<p class="hint">先暂存上方修改，再保存草稿。只保存当前已暂存版本，默认仅自己；下一步进入故事编辑后，明确选择可见范围再发布。</p>{% endif %}
+<label class="check"><input type="checkbox" name="confirm_review" value="yes" required>{{ '我已核对事实和疑点' if easy_mode else '我已核对暂存预览中的事实和疑点，确认生成本人草稿。' }}</label><button class="btn-primary" type="submit">保存为我的故事草稿</button>
 </form>{% endif %}
 </section>{% endif %}
 {% endif %}

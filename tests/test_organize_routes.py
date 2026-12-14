@@ -51,3 +51,23 @@ def test_stale_window_keeps_submitted_text_and_never_overwrites(client, login):
     assert response.status_code == 409
     assert '&lt;script&gt;Old copy&lt;/script&gt;' in response.get_data(as_text=True)
     assert get_session().query(OrganizeRecord).one().content == 'Second'
+
+
+def test_easy_confirm_stays_private_and_idempotent(client,login,app):
+    from models import Interview
+    app.config['EASY_ENABLED']=True
+    login()
+    data=form(client)
+    path=client.post('/easy/f/a/organize/new',data=dict(data,content='我记得')).location.split('?')[0]
+    assert path.startswith('/easy/f/a/organize/')
+    result=client.post(path+'/action',data=dict(data,action='manual',revision='1',preview_revision='0'))
+    assert result.status_code==302
+    for _ in range(2):
+        result=client.post(path+'/action',data=dict(data,action='confirm',revision='1',preview_revision='1',confirm_review='yes'))
+        assert result.location==path
+        assert '草稿已保存' in client.get(path).text
+    story=get_session().query(Interview).filter(Interview.id==get_session().query(OrganizeRecord).one().story_id).one()
+    assert story.visibility=='private' and story.publish_status=='draft'
+    assert get_session().query(Interview).count()==6
+    login('member-a')
+    assert client.get(path).status_code==404
