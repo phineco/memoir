@@ -67,3 +67,48 @@
   }
  }catch(e){}
 })();
+
+/* Photo failures keep captions available. Never add controls to editable HTML. */
+(function () {
+  const source = 'img[src^="/f/"][src*="/album/"][src*="/image"]';
+  function failed(img) {
+    if (!img.matches(source) || img.closest('[contenteditable],#editor') || img.dataset.retrying) return;
+    img.dataset.retrying = 'yes';
+    const fallback = document.createElement('span');
+    fallback.className = 'photo-unavailable';
+    fallback.setAttribute('role','status');
+    fallback.append('照片暂时无法显示 ');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn-secondary';
+    button.textContent = '重试加载';
+    fallback.append(button);
+    const link = img.closest('a,button');
+    if (link) link.after(fallback);
+    else img.after(fallback);
+    button.addEventListener('click', function () {
+      button.disabled = true;
+      button.textContent = '正在加载…';
+      function finish(event) {
+        img.removeEventListener('load', finish);
+        img.removeEventListener('error', finish);
+        if (event.type === 'load') {
+          fallback.remove();
+          delete img.dataset.retrying;
+        } else {
+          button.disabled = false;
+          button.textContent = '重试加载';
+        }
+      }
+      img.addEventListener('load', finish);
+      img.addEventListener('error', finish);
+      img.src = img.src;
+    });
+  }
+  document.addEventListener('error', event => {
+    if (event.target instanceof HTMLImageElement) failed(event.target);
+  }, true);
+  document.querySelectorAll(source).forEach(img => {
+    if (img.complete && !img.naturalWidth) failed(img);
+  });
+})();

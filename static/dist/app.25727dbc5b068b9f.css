@@ -641,3 +641,5 @@ body.tree-fullscreen-open {overflow:hidden;}
 .task-row > a {display:inline-flex;align-items:center;min-height:44px;}
 .people-search input {padding-inline:.7rem;border:1px solid var(--line);}
 #family-people + .hint {margin:1rem 0;}
+.photo-unavailable {display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;padding:.75rem;color:var(--ink);background:var(--surface-soft);border-radius:.75rem;}
+.album-grid > .photo-unavailable {grid-column:1/-1;}
