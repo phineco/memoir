@@ -56,3 +56,21 @@ def test_failed_migration_not_marked_applied(tmp_path):
         run_migrations("sqlite:///" + str(path), migrations_dir=migrations)
     with sqlite3.connect(path) as db:
         assert db.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == 0
+
+
+def test_upgrade_interview_with_no_photo_is_repeatable(tmp_path):
+    import shutil
+    path = old_database(tmp_path)
+    url = "sqlite:///" + str(path)
+    prior = tmp_path / "prior"
+    prior.mkdir()
+    for migration in (Path(__file__).resolve().parents[1]/"migrations").glob("*.sql"):
+        if migration.name < '028':
+            shutil.copy(migration, prior)
+    run_migrations(url, migrations_dir=prior)
+    with sqlite3.connect(path) as db:
+        db.execute("INSERT INTO interview_sessions (id,family_id,user_id,question) VALUES ('old','a','me','记得吗')")
+    run_migrations(url)
+    run_migrations(url)
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT question,photo_hint_id FROM interview_sessions WHERE id='old'").fetchone() == ('记得吗',None)

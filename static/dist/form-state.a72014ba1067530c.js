@@ -7,6 +7,13 @@
  const initial=new Map(forms.map(form=>[form,snapshot(form)]));
  const actions=Array.from(document.querySelectorAll('input[name=action]')).filter(n=>['generate','manual','confirm'].includes(n.value)).flatMap(n=>Array.from(n.form.querySelectorAll('button[type=submit],button:not([type])'))).map(button=>({button,disabled:button.disabled}));
  function update(){const dirty=forms.some(form=>form.dataset.dirty==='yes');
+  forms.forEach(form=>{
+   const blocked=dirty&&form.dataset.dirty!=='yes';
+   form.querySelectorAll('input:not([type=hidden]),textarea,select,button').forEach(field=>{
+    if(blocked&&!field.disabled){field.disabled=true;field.dataset.waitForSave='yes';}
+    if(!blocked&&field.dataset.waitForSave){field.disabled=false;delete field.dataset.waitForSave;}
+   });
+  });
   actions.forEach(item=>item.button.disabled=item.disabled||dirty);
   const message=document.getElementById('preview-save-needed');if(message)message.hidden=!dirty;
  }

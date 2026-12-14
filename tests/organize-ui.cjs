@@ -14,7 +14,9 @@ const assert=require('node:assert/strict');
   await page.locator('[name=title]').fill('老院子的夏夜');
   await page.locator('[name=body]').fill('妈妈带着我们在门口乘凉。');
   assert(await page.locator('[data-preview-confirm] button[type=submit]').isDisabled());
+  assert(await page.locator('[data-source-editor] textarea').isDisabled());
   await page.getByRole('button',{name:'暂存核对结果'}).click();
+  assert(await page.locator('[data-source-editor] textarea').isEnabled());
   await page.reload();assert.equal(await page.locator('[name=body]').inputValue(),'妈妈带着我们在门口乘凉。');
   let layouts=0;
   for(const width of [320,375,390,430,768,1280,1440]){
