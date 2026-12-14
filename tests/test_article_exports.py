@@ -43,6 +43,7 @@ def test_own_export_contains_current_owned_drafts_and_private_stories_only(clien
     s.commit()
     files,data=unpack(download(client))
     assert {item['id'] for item in data['articles']} == {'public-a','private-a','specific-a','draft-a'}
+    assert next(item for item in data['articles'] if item['id']=='draft-a')['visibility']=='仅自己可见'
     assert data['export']['article_count']==4 and data['export']['eligible_total']==4
     assert not data['export']['includes_media'] and not data['export']['includes_history']
     assert all(item['version']==1 for item in data['articles'])

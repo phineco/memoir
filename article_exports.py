@@ -118,7 +118,7 @@ def prepare(s, family, user_id, scope, batch, mode):
             author=authors.get(story.author_id, '家人（未记名）'),
             subject=people.get(story.person_id, '未指定'), narrator=people.get(story.narrator_person_id, '未指定'),
             status='草稿' if story.publish_status == 'draft' else '已发布',
-            visibility={'public':'全家人可见','private':'仅自己可见','specific':'指定人可见'}.get(story.visibility or 'public', '未标明'),
+            visibility='仅自己可见' if story.publish_status == 'draft' else {'public':'全家人可见','private':'仅自己可见','specific':'指定人可见'}.get(story.visibility or 'public', '未标明'),
             created_at=_iso(story.create_date),
             published_at=_iso(story.published_at) if story.publish_status != 'draft' else None,
             publication_estimate=_iso(story.create_date) if story.publish_status != 'draft' and not story.published_at else None,

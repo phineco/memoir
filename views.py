@@ -1277,6 +1277,8 @@ def my_drafts(family_id):
 
 @bp.route("/f/<family_id>/story/<interview_id>/publish", methods=["POST"])
 def publish_article(family_id, interview_id):
+    from forms import require_csrf
+    require_csrf()
     me = _current_user()
     if not me:
         return redirect(url_for("main.login", next=request.path))

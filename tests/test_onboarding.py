@@ -74,7 +74,7 @@ def test_guide_distinguishes_draft_publication_prepared_invite_and_join(client, 
     s.commit()
     html=client.get('/f/new-family').get_data(as_text=True)
     assert '邀请已准备' in html and '记录准备进度：1 / 3' in html
-    assert client.post('/f/new-family/story/'+sid+'/publish',data=dict(base_version='1',visibility='private')).status_code==302
+    assert client.post('/f/new-family/story/'+sid+'/publish',data=dict(csrf_token=csrf(client,'/f/new-family'),base_version='1',visibility='private')).status_code==302
     html=client.get('/f/new-family').get_data(as_text=True)
     assert '记录准备进度：2 / 3' in html and '有人加入不代表已经读过' in html
     visit=get_session().query(FamilyVisit).filter_by(family_id='new-family',user_id='owner-a').one()
