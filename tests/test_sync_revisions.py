@@ -33,7 +33,7 @@ def test_sync_and_web_share_version_guard_and_retain_reason(client, login):
         'revision_reason': 'Old browser tab'}).status_code == 409
     assert client.post('/f/a/story/public-a/edit', data={
         'topic': 'New', 'content': 'Current web edit', 'base_version': '2',
-        'revision_reason': 'Checked again'}).status_code == 302
+        'visibility': 'public', 'revision_reason': 'Checked again'}).status_code == 302
     assert revise(client, version=2).status_code == 400
     assert get_session().query(Draft).filter_by(interview_id='public-a', is_current=True).one().version == 3
 

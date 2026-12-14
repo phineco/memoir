@@ -62,7 +62,15 @@
   const task=document.querySelector('[data-asr-pending]');
   if(task)setTimeout(()=>poll(task.dataset.asrPending),1200);
  }
- let submitting=false;document.addEventListener('submit',()=>{submitting=true;});
+ let submitting=false;
+ document.addEventListener('submit',event=>{
+  if(event.submitter?.value==='remove-photo' && (dirty()||busy)){
+   event.preventDefault();
+   window.alert('请先保存正在输入的回答或结束录音，再移除照片提示。');
+   return;
+  }
+  submitting=true;
+ });
  window.addEventListener('beforeunload',e=>{if(dirty()&&!submitting){e.preventDefault();e.returnValue='';}});
  controls();window.addEventListener('pagehide',()=>{stopped=true;});
 })();

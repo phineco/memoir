@@ -41,7 +41,7 @@ const assert=require('node:assert/strict');
     const d=card.parentNode.__data__,rect=card.getBoundingClientRect();
     return {id:card.dataset.personId,x:d.x,y:d.y,text:card.textContent,screenX:rect.x+rect.width/2,screenY:rect.y+rect.height/2};
    }));
-   const partner=geometry.find(n=>n.id===spouse),wife=geometry.find(n=>n.id==='daughter'),child=geometry.find(n=>n.id==='p02');
+   const partner=geometry.find(n=>n.id===spouse),wife=geometry.find(n=>n.id==='daughter'),child=geometry.find(n=>n.text.includes('子女分支'));
    assert.match(partner.text,/新建配偶/);assert.match(partner.text,/三婶/);assert.match(partner.text,/1950年3月8日/);assert.match(partner.text,/阳历/);assert(!partner.text.includes('对你：'));
    assert.equal(wife.y,partner.y);assert(child.y>wife.y);assert(Math.abs(wife.x-partner.x)>=120);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

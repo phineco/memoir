@@ -24,7 +24,7 @@ module.exports = async function(browser, signedIn, base) {
   const original=await page.locator('[name=base_version]').inputValue();
   await page.locator('.ql-editor').fill('旧副本恢复后，需要以当前版本继续核对。');
   await page.waitForFunction(()=>document.getElementById('recovery-status').textContent.includes('已自动保留'));
-  assert.equal((await context.request.post(base+'/f/ui/story/story/edit',{form:{topic:'新版故事',content:'<p>另一个窗口保存的新版本。</p>',revision_reason:'并行修订',base_version:original}})).status(),200);
+  assert.equal((await context.request.post(base+'/f/ui/story/story/edit',{form:{topic:'新版故事',content:'<p>另一个窗口保存的新版本。</p>',revision_reason:'并行修订',visibility:"public",base_version:original}})).status(),200);
   await page.reload();await page.locator('#recovery-list button').first().click();
   assert.equal(await page.locator('[name=base_version]').inputValue(),String(Number(original)+1));
   assert.match(await page.locator('.ql-editor').innerText(),/旧副本恢复/);
