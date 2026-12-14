@@ -6,28 +6,12 @@
 {% block content %}
 {% set show_tree = people_view=='tree' and n_person %}
 {% set family_intro %}
-<aside id="large-text-hint" class="disclosure" hidden aria-label="大字阅读提示">
-	<p>字太小？可以一键调大，仅改变当前浏览器的显示。</p>
-	<div class="form-actions"><button id="large-text-enable" class="btn-primary" type="button">一键大字</button><button
-			id="large-text-dismiss" class="btn-secondary" type="button">不再提示</button><a
-			href="{{ url_for('main.display_preferences',family_id=family.id) }}">更多显示设置</a></div>
-	<p data-display-status class="hint" role="status"></p>
-</aside>
-<div class="page-heading page-heading-actions">
-	<div>
-		<p class="eyebrow">{{ family.name }}</p>
-		<h1>家人</h1>
-		<p class="hint">从一个名字、一张照片，走进家人的一生。</p>
-	</div>
-	<div class="form-actions"><a class="btn-primary"
-			href="{{ url_for('main.write_article',family_id=family.id) }}">写故事</a>{% if is_admin %}<a
-			class="btn-secondary" href="{{ url_for('main.tree_add',family_id=family.id) }}">添加人物</a><a
-			class="btn-secondary" href="{{ url_for('main.family_manage',family_id=family.id) }}">家庭管理</a><a
-			class="btn-secondary" href="{{ url_for('suggestions.index',family_id=family.id) }}">人物建议</a>{% endif %}
-	</div>
+<div class="task-row">
+  <h1>家人</h1>
+  {% if n_person %}<a class="btn-primary" href="{{ url_for('main.write_article',family_id=family.id) }}">写故事</a>{% endif %}
+  {% if is_admin %}<a class="btn-secondary" href="{{ url_for('main.tree_add',family_id=family.id) }}">添加人物</a>
+  <a class="btn-secondary" href="{{ url_for('main.family_manage',family_id=family.id) }}">家庭管理</a>{% endif %}
 </div>
-<div class="stats"><span>{{ n_person }} 位家人</span><span>{{ n_story }} 篇故事</span><span>{{ n_pending }} 条待核实</span></div>
-{% include '_onboarding.html' %}
 {% endset %}
 {% if not show_tree %}{{ family_intro }}{% endif %}
 <nav class="section-tabs" aria-label="家人显示方式"><a
@@ -35,10 +19,9 @@
 		{% if people_view=='list' %}aria-current="page" {% endif %}>人物名单</a><a
 		href="{{ url_for('main.family_home',family_id=family.id,view='tree') }}"
 		{% if people_view=='tree' %}aria-current="page" {% endif %}>家族树</a></nav>
-{% if people_view=='list' %}<form method="get" class="filter-panel"><input type="hidden" name="view" value="list"><label
-		for="people-search">按姓名或别名找家人</label>
+{% if people_view=='list' and n_person %}<form method="get" class="people-search"><input type="hidden" name="view" value="list"><label class="sr-only" for="people-search">按姓名或别名找家人</label>
 	<div class="search-actions"><input id="people-search" name="q" value="{{ people_query }}" maxlength="100"
-			type="search" placeholder="输入家人姓名"><button class="btn-secondary"
+			type="search" placeholder="姓名或别名"><button class="btn-secondary"
 			type="submit">查找家人</button>{% if people_query %}<a class="btn-secondary"
 			href="{{ url_for('main.family_home',family_id=family.id,view='list') }}">清除筛选</a>{% endif %}</div>
 </form>{% endif %}
@@ -84,6 +67,14 @@
 	</details>
 </section>{% endif %}
 {% if show_tree %}{{ family_intro }}{% endif %}
+<div class="task-row people-options">
+<aside id="large-text-hint" hidden aria-label="大字阅读提示">
+<button id="large-text-enable" class="btn-secondary" type="button">一键大字</button>
+<button id="large-text-dismiss" type="button" class="btn-secondary" aria-label="不再提示">关闭</button>
+<span data-display-status class="hint" role="status"></span></aside>
+{% if is_admin %}<a href="{{ url_for('suggestions.index',family_id=family.id) }}">人物建议</a>{% endif %}
+</div>
+{% include '_onboarding.html' %}
 <div class="cards person-cards" id="family-people">
 	{% for p in persons %}<a class="card person-card"
 		href="{{ context_link(url_for('main.person_page',family_id=family.id,person_id=p.id)) }}"><span class="avatar"
@@ -100,6 +91,7 @@
 			class="btn-primary" href="{{ url_for('main.write_article',family_id=family.id) }}">记录第一段回忆</a>{% endif %}
 	</section>{% endfor %}
 </div>
+<p class="hint">{{ n_person }} 位家人 · {{ n_story }} 篇故事 · {{ n_pending }} 条待核实 · <a href="{{ url_for('main.display_preferences',family_id=family.id) }}">更多显示设置</a></p>
 {% endblock %}
 {% block script %}
 {% if people_view=='tree' %}<script src="{{ asset_url('vendor/d3-7.9.0.min.js') }}"></script>
