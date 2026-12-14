@@ -91,7 +91,7 @@
   </details>
   {% set vis_sel = form.get('visibility') if form and form.get('visibility') else (cur_visibility or 'private') %}
   {% set viewer_sel = (form.getlist('viewer_ids') if request.method == 'POST' else (cur_viewer_ids or [])) %}
-  <fieldset class="related-box">
+  <fieldset class="related-box" id="audience">
     <legend>发布后谁可以看 · {{ family.name }}</legend>
     <div class="form-row">
       <label class="check"><input type="radio" name="visibility" value="public" {% if vis_sel == 'public' %}checked{% endif %}> 全家人可见</label>
@@ -123,11 +123,16 @@
   <label>修订原因<input name="revision_reason" class="full" maxlength="255" value="{{ form.get('revision_reason','') if form else '' }}" {% if (edit_iv.publish_status or 'published') == 'published' %}required{% endif %}></label>
   {% if selected_correction %}<aside class="disclosure"><strong>正在处理家人建议</strong><p>{{ selected_correction.proposal }}</p><p class="hint">依据：{{ selected_correction.evidence or '未补充' }}</p><p>请修改正文并说明原因；保存成功才会标记采纳。</p></aside><input name="correction_id" type="hidden" value="{{ selected_correction.id }}">{% elif form and form.get('correction_id') %}<input name="correction_id" type="hidden" value="{{ form.get('correction_id') }}">{% endif %}
   {% endif %}
+  {% if not edit_iv or edit_iv.publish_status=='draft' %}
   <div class="form-actions writing-save">
+    <button type="submit" name="action" value="draft" class="btn-primary">保存草稿</button>
+    <a class="btn-secondary" href="#audience">选读者再发布</a>
+  </div>
+  {% endif %}
+  <div class="form-actions">
     {% if edit_iv and (edit_iv.publish_status or 'published') == 'published' %}
     <button type="submit" name="action" value="publish" class="btn-primary">保存修订</button>
     {% else %}
-    <button type="submit" name="action" value="draft" class="btn-primary">保存草稿</button>
     <button type="submit" name="action" value="publish" class="btn-secondary">发布故事</button>
     {% endif %}
   </div>

@@ -251,18 +251,14 @@ const fs = require('node:fs');
       await page.goto(base+'/f/ui/manage');
       await page.locator('.member-controls').evaluateAll(ns=>ns.forEach(n=>n.open=true));
       await page.locator('.member-heading h3').first().evaluate(n=>n.prepend('这是用于核查长昵称布局的家庭管理员'));
-      assert(await page.locator('input[name=new_password]').first().isVisible());
+      assert.equal(await page.locator('input[name=new_password]').count(),0);
+      assert(await page.getByText('协助家人找回密码').isVisible());
       const bad=await page.locator('.member-controls button, .management-tabs a').evaluateAll(ns=>ns.filter(n=>{
         const r=n.getBoundingClientRect();return r.width<43 || r.height<43;
       }).map(n=>n.textContent.trim()));
       assert.deepEqual(bad,[]);
       const dims=await page.evaluate(()=>[document.documentElement.scrollWidth,document.documentElement.clientWidth]);
       assert(dims[0]<=dims[1]+1,`open member controls ${width}: ${dims}`);
-      const alignment=await page.locator('.member-controls form').evaluateAll(ns=>ns.map(n=>{
-        const button=n.querySelector('button'),field=n.querySelector('input');
-        return !field || (button.getBoundingClientRect().top>=field.getBoundingClientRect().bottom && Math.abs(button.getBoundingClientRect().left-field.getBoundingClientRect().left)<=1);
-      }));
-      assert(alignment.every(Boolean),'password actions should align below fields');
       if(width===1280) {
         const bottoms=await page.locator('.management-panel .form-row input, .management-panel .form-row select').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().bottom));
         assert(Math.max(...bottoms)-Math.min(...bottoms)<=1,'member inputs should share a baseline');

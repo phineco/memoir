@@ -634,3 +634,10 @@ body.tree-fullscreen-open {overflow:hidden;}
 .story-tools .read-btn {flex:auto;padding:.45rem .65rem;}
 .reading-title {font-size:1.5rem;line-height:1.35;margin:.6rem 0;}
 .story-tools + h2 + .article-body {margin-top:.5rem;}
+
+.story-tools .reading-controls .form-actions > button {flex:0 0 auto;}
+.story-tools .reading-controls .form-actions > a {display:inline-flex;align-items:center;}
+#write-form .writing-save > * {flex:1 1 7rem;padding-inline:.4rem;}
+.task-row > a {display:inline-flex;align-items:center;min-height:44px;}
+.people-search input {padding-inline:.7rem;border:1px solid var(--line);}
+#family-people + .hint {margin:1rem 0;}
