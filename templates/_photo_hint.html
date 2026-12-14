@@ -1,0 +1,14 @@
+<aside class="photo-hint" aria-label="讲述线索">
+  <a href="{{ url_for('easy.photo' if easy_mode else 'album.detail',family_id=family.id,photo_id=photo_hint.id) }}" target="_blank" rel="noopener">
+    <img src="{{ url_for('album.image',family_id=family.id,photo_id=photo_hint.id,size='thumb') }}" alt="{{ photo_hint.title or photo_hint.caption or '查看照片' }}">
+  </a>
+  <div><strong>{{ photo_hint.title or photo_hint.caption or '这张照片' }}</strong>
+  <p class="hint">仅作提示，不会自动发送给 AI 或插图。</p>
+  {% if interview %}
+  <form method="post" action="{{ url_for('interview.action',family_id=family.id,session_id=interview.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn-secondary" name="action" value="remove-photo">移除提示</button>
+  </form>
+  {% else %}<a class="btn-secondary" href="{{ url_for('interview.new',family_id=family.id) }}">不用这张照片</a>{% endif %}
+  </div>
+</aside>

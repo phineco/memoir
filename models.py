@@ -690,6 +690,7 @@ class OrganizeTask(AuditMixin, Base):
 
 class InterviewSession(AuditMixin, Base):
     __tablename__ = 'interview_sessions'
+    photo_hint_id = Column(String(64))
     ai_consent = Column(Boolean, nullable=False, default=False)
     family_id = Column(String(64), nullable=False, index=True)
     user_id = Column(String(64), nullable=False, index=True)

@@ -52,6 +52,7 @@ def request_delete(s,fid,uid,sid):
     for rid in source_ids:
         if s.query(OrganizeRecord).filter_by(id=rid,family_id=fid,user_id=uid,del_flag=0).first():delete(s,fid,uid,rid,acknowledge_story=True,commit=False)
     s.query(InterviewAnswer).filter_by(session_id=sid).delete(synchronize_session=False)
+    row.photo_hint_id=None
     row.state='deleting';row.ai_consent=False;row.narrator_id=None;row.subject_id=None;row.narrator_label=None;row.record_id=None
     row.question='原材料删除中';row.topic='free';row.recording_mode='unspecified';row.revision+=1;row.update_date=local_now()
     s.commit();return row

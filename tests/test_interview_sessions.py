@@ -60,3 +60,34 @@ def test_same_timestamp_paging_and_active_scope(app,client,login):
     s.get(FamilyMember,'shared').del_flag=1
     s.commit()
     assert '称谓51' not in client.get('/account/interviews?page=3').text
+
+
+def test_photo_is_private_removable_hint_and_never_material(app,client,login):
+    from models import Photo,OrganizeRecord
+    import re
+    app.config['EASY_ENABLED']=True
+    login()
+    s=get_session()
+    for fid in ['a','b']:
+        s.add(Photo(id='pic-'+fid,family_id=fid,title='提示照片'+fid))
+    s.commit()
+    assert 'pic-b' not in client.get('/easy/tell?family_id=a&photo_id=pic-b',follow_redirects=True).text
+    response=client.get('/easy/tell?family_id=a&photo_id=pic-a',follow_redirects=True)
+    assert '提示照片a' in response.text
+    data={k:re.search(r'name="'+k+r'" value="([^"]+)"',response.text)[1] for k in ('csrf_token','nonce','photo_id')}
+    path=client.post('/easy/f/a/interview/new',data=data).location
+    assert '提示照片a' in client.get(path).text
+    sid=path.split('/')[-1]
+    login('member-a')
+    assert client.get(path).status_code==404
+    login()
+    row=interviewing.answer(get_session(),'a','owner-a',sid,1,'answer-test','我记得院子里有棵树。')
+    row=interviewing.finish(get_session(),'a','owner-a',sid,2)
+    record=get_session().get(OrganizeRecord,row.record_id)
+    assert '棵树' in record.content and '提示照片' not in record.content and 'pic-a' not in record.content
+    client.get(path)
+    with client.session_transaction() as sess:
+        csrf=sess['_csrf']
+    assert client.post(path+'/action',data=dict(csrf_token=csrf,action='remove-photo')).status_code==302
+    assert '提示照片a' not in client.get(path).text
+    assert get_session().get(Photo,'pic-a').del_flag==0

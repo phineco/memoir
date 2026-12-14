@@ -1,7 +1,8 @@
 {% extends 'easy_base.html' if easy_mode else 'base.html' %}{% block title %}{{ "讲故事" if easy_mode else "开始采访" }}{% endblock %}{% block nav %}{% include '_family_nav.html' %}{% endblock %}
 {% block content %}{% if not easy_mode %}<div class="page-return"><a href="{{ url_for('main.stories',family_id=family.id) }}">← 返回故事</a></div>{% endif %}
 <div class="page-heading {% if easy_mode %}easy-start-heading{% endif %}"><h1>讲一段回忆</h1><p class="hint">{{ "想起什么就讲什么，录音和回答先只给您自己看。" if easy_mode else "先保存为本人私有记录，不用先添加人物。讲述者不会自动获得这些原材料。" }}</p></div>
-<form method="post" class="disclosure {% if easy_mode %}easy-start-form{% endif %}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="nonce" value="{{ nonce }}">
+{% if photo_hint %}{% include '_photo_hint.html' %}{% endif %}
+<form method="post" class="disclosure {% if easy_mode %}easy-start-form{% endif %}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if photo_hint %}<input type="hidden" name="photo_id" value="{{ photo_hint.id }}">{% endif %}<input type="hidden" name="nonce" value="{{ nonce }}">
 {% if easy_mode %}<button class="btn-primary" type="submit">开始这一段</button><details {% if request.args.get("options")=="1" %}open{% endif %}><summary>话题与讲述身份（可选）</summary>{% endif %}
 <label>先聊什么<select class="full" name="topic">{% for key,item in topics.items() %}<option value="{{ key }}" {% if easy_mode and key=='free' %}selected{% endif %}>{{ item[0] }}</option>{% endfor %}</select></label>
 <label>讲述方式<select class="full" name="recording_mode"><option value="self">自己讲</option><option value="accompany">陪家人记录</option><option value="unspecified">暂不确定</option></select></label>

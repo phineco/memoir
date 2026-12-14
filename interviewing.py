@@ -32,6 +32,13 @@ def owned(s, fid, uid, sid, lock=False, allow_deleted=False):
     return row
 
 
+def photo_hint(s, fid, photo_id):
+    from models import Photo
+    if not photo_id or len(photo_id) > 64:
+        return None
+    return s.query(Photo).filter_by(id=photo_id,family_id=fid,del_flag=0).first()
+
+
 def start(s, fid, uid, data, nonce):
     from transaction_locks import serialize_sqlite
     serialize_sqlite(s,uid)
@@ -43,7 +50,8 @@ def start(s, fid, uid, data, nonce):
     sid = nonce_id('interview', fid, uid, nonce)
     old = s.get(InterviewSession, sid)
     if old: return old
-    row = InterviewSession(id=sid, family_id=fid, user_id=uid, topic=topic, question=TOPICS[topic][1],
+    photo = photo_hint(s, fid, data.get('photo_id'))
+    row = InterviewSession(id=sid, photo_hint_id=photo.id if photo else None, family_id=fid, user_id=uid, topic=topic, question=TOPICS[topic][1],
         state='active', revision=1, followups=0, ai_consent=data.get('ai_consent')=='yes', create_by=uid, **values)
     s.add(row)
     try: s.commit()

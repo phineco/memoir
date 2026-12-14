@@ -87,13 +87,20 @@ def material_page(family_id, record_id=None, action_error=None):
             error, status = exc.description, exc.code
     people = s.query(Person).filter_by(family_id=family_id, del_flag=0).order_by(Person.sort, Person.name).all()
     saved_story=s.query(Interview).filter_by(id=record.story_id,family_id=family_id,author_id=me.id,del_flag=0).first() if record and record.story_id else None
+    photo = None
+    if record:
+        from models import InterviewSession
+        from interviewing import photo_hint
+        hint = s.query(InterviewSession.photo_hint_id).filter_by(record_id=record.id,
+            family_id=family_id,user_id=me.id,del_flag=0,state='ended').scalar()
+        photo = photo_hint(s,family_id,hint)
     import organize_jobs
     from people_suggestions import source_context
     followup=source_context(s,record)
     from plan_suggestions import options
     plan_options=options(s,record)
     task = s.query(OrganizeTask).filter_by(record_id=record.id, user_id=me.id).order_by(OrganizeTask.create_date.desc(), OrganizeTask.id.desc()).first() if record else None
-    return render_template('organize.html', family=family, record=record, values=values,
+    return render_template('organize.html', photo_hint=photo, family=family, record=record, values=values,
         error=error, saved_story=saved_story, followup=followup, plan_options=plan_options, people=people, task=task, task_message=organize_jobs.MESSAGES.get(task.status) if task else None,
         ai_enabled=organize_jobs.enabled(), preview_values=request.form if action_error else {}, nonce=values.get('nonce') or secrets.token_urlsafe(24),
         notice='原稿已保存，仅自己可见。' if request.args.get('saved') == '1' else {

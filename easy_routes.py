@@ -80,7 +80,9 @@ def records():
 def tell():
     family,response=selected()
     if response:return response
-    return redirect(adapt_url(url_for('interview.new',family_id=family.id)))
+    from interviewing import photo_hint
+    photo = photo_hint(get_session(), family.id, request.args.get('photo_id'))
+    return redirect(adapt_url(url_for('interview.new',family_id=family.id,photo_id=photo.id if photo else None)))
 
 
 

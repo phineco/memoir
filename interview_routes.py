@@ -51,7 +51,8 @@ def new(family_id):
         return redirect(url_for('interview.detail', family_id=family_id, session_id=row.id))
     people = s.query(Person).filter_by(family_id=family_id, del_flag=0).order_by(Person.sort, Person.name).all()
     from interview_questions import enabled
-    return render_template('interview_new.html', ai_enabled=enabled(), family=family, people=people, topics=interviewing.TOPICS, nonce=secrets.token_urlsafe(24))
+    photo = interviewing.photo_hint(s, family_id, request.args.get('photo_id'))
+    return render_template('interview_new.html', photo_hint=photo, ai_enabled=enabled(), family=family, people=people, topics=interviewing.TOPICS, nonce=secrets.token_urlsafe(24))
 
 
 @bp.route('/f/<family_id>/interview/<session_id>')
@@ -75,7 +76,8 @@ def render_detail(family_id, session_id, error=None):
     clips=s.query(InterviewClip).filter_by(session_id=row.id,del_flag=0).filter(InterviewClip.status.notin_(('deleting','deleted'))).order_by(InterviewClip.create_date).all()
     pending_asr=any(clip.input_revision==row.revision and asr_tasks.get(clip.id) and asr_tasks[clip.id].status in ('queued','running') for clip in clips)
     latest = s.query(InterviewQuestion).filter_by(session_id=row.id).order_by(InterviewQuestion.create_date.desc()).first()
-    return render_template('interview.html', family=family, interview=row, material_deleted=material_deleted, can_edit_answers=can_edit_answers, linked_story_id=linked_story[0] if linked_story else None, clips=clips, asr_enabled=interview_asr.enabled(), asr_tasks=asr_tasks, pending_asr=pending_asr, local_identity=interview_audio.local_identity(_current_user().id), recorder_user=_current_user().id, answers=interviewing.answers(s, row.id),
+    photo = interviewing.photo_hint(s, family_id, row.photo_hint_id)
+    return render_template('interview.html', photo_hint=photo, family=family, interview=row, material_deleted=material_deleted, can_edit_answers=can_edit_answers, linked_story_id=linked_story[0] if linked_story else None, clips=clips, asr_enabled=interview_asr.enabled(), asr_tasks=asr_tasks, pending_asr=pending_asr, local_identity=interview_audio.local_identity(_current_user().id), recorder_user=_current_user().id, answers=interviewing.answers(s, row.id),
         topics=interviewing.TOPICS, nonce=secrets.token_urlsafe(24), pending=interviewing.pending(s, row), latest_question=latest,
         error=error.description if error else None, values=request.form if error else {}), error.code if error else 200
 
@@ -85,7 +87,11 @@ def action(family_id, session_id):
     name = request.form.get('action')
     args = (get_session(), family_id, _current_user().id, session_id, request.form.get('revision'))
     try:
-        if name in ('pause','resume'): interviewing.pause(*args, resume=name=='resume')
+        if name == 'remove-photo':
+            row = interviewing.owned(get_session(),family_id,_current_user().id,session_id,lock=True)
+            row.photo_hint_id = None
+            get_session().commit()
+        elif name in ('pause','resume'): interviewing.pause(*args, resume=name=='resume')
         elif name in ('answer','skip'):
             interviewing.answer(*args, request.form.get('nonce'), request.form.get('answer',''), skip=name=='skip')
         elif name == 'topic': interviewing.switch_topic(*args, request.form.get('topic'))

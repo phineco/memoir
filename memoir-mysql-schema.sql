@@ -949,6 +949,7 @@ CREATE TABLE IF NOT EXISTS `organize_tasks` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `interview_sessions` (
+  `photo_hint_id` varchar(64),
   `ai_consent` boolean NOT NULL DEFAULT 0,
   `id` varchar(64) NOT NULL PRIMARY KEY,
   `family_id` varchar(64) NOT NULL,

@@ -650,3 +650,8 @@ body.tree-fullscreen-open {overflow:hidden;}
 .easy-review [name=body] {min-height:7rem;line-height:1.55;}
 .easy-review [data-preview-confirm] button {width:100%;}
 .easy-review [data-preview-confirm] .check {margin-bottom:.5rem;}
+
+.photo-hint {display:flex;align-items:center;gap:.75rem;padding:.5rem;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);}
+.photo-hint > a {flex:0 0 32%;}
+.photo-hint img {width:100%;max-height:8rem;object-fit:contain;}
+.photo-hint .hint {margin:.25rem 0;}
