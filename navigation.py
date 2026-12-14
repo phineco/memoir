@@ -17,7 +17,8 @@ for group, entries in {
         'family_home': '家人', 'person_page': '人物详情', 'tree_add': '添加人物',
         'tree_edit': '编辑人物', 'portrait_edit': '编辑小传',
         'timeline_add': '添加人生事件', 'timeline_edit': '编辑人生事件',
-        'family_manage': '家庭管理',
+        'family_manage': '家庭管理', 'sync_import': '同步入库',
+        'share_list': '分享管理', 'share_preview': '分享预览',
     },
     'stories': {
         'stories': '故事', 'story_detail': '故事详情', 'write_article': '写故事',
@@ -27,8 +28,7 @@ for group, entries in {
         'family_more': '更多', 'ai_ask': '问 AI', 'plan_list': '写作计划',
         'plan_new': '新建写作计划', 'plan_edit': '编辑写作计划',
         'weekly_current': '本周周报', 'weekly_report': '周报', 'ebook_preview': '生成电子书',
-        'article_export': '导出文章', 'sync_import': '同步入库', 'share_list': '分享管理',
-        'share_preview': '分享预览',
+        'article_export': '导出文章',
     },
 }.items():
     for endpoint, title in entries.items():

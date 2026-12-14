@@ -2,6 +2,7 @@
 {% block title %}{{ snap.title or '分享' }} · 家音{% endblock %}
 {% block nav %}{% if family %}{% include '_family_nav.html' %}{% endif %}{% endblock %}
 {% block content %}
+{% if preview %}<div class="page-return"><a href="{{ url_for('main.share_list',family_id=family.id) }}">← 返回分享管理</a> · 管理员预览</div>{% endif %}
 {% if need_password %}
   <h1>🔒 {{ snap.title or '分享内容' }}</h1>
   <p class="hint">该分享设有访问密码，请输入后查看。</p>
