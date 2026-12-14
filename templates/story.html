@@ -23,7 +23,7 @@
 
 {% if voice_authorized and voice_can_authorize %}<form method="post" action="{{ url_for('voices.withdraw_story',family_id=family.id,story_id=iv.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-secondary" type="submit">停止本版本的合成朗读</button><p class="hint">立即停止新的播放与合成，后台清理本故事的缓存音频，不删除家人的音色。</p></form>{% endif %}
 {% if can_edit %}<div class="form-actions"><a class="btn-secondary" href="{{ url_for('main.edit_article',family_id=family.id,interview_id=iv.id) }}">编辑故事</a><a class="btn-secondary" href="{{ url_for('main.story_history',family_id=family.id,interview_id=iv.id) }}">历次版本</a></div>{% endif %}
-<p class="hint">🎙️ 讲述者：{% if narrator %}<a href="{{ url_for('main.person_page', family_id=family.id, person_id=narrator.id) }}">{{ narrator.name }}</a>{% else %}—{% endif %} · 讲述对象：{% if person %}<a href="{{ url_for('main.person_page', family_id=family.id, person_id=person.id) }}">{{ person.name }}</a>{% else %}—{% endif %} · {{ iv.publication_time.strftime('%Y-%m-%d') if iv.publication_time else '' }}{% if iv.publish_status == 'draft' %}（草稿创建时间）{% elif iv.publication_time_inferred %}（录入时间，发布时点待核实）{% else %}（首次发布）{% endif %}</p>
+<p class="hint">🎙️ 讲述者：{% if narrator %}<a href="{{ context_link(url_for('main.person_page', family_id=family.id, person_id=narrator.id)) }}">{{ narrator.name }}</a>{% else %}—{% endif %} · 讲述对象：{% if person %}<a href="{{ context_link(url_for('main.person_page', family_id=family.id, person_id=person.id)) }}">{{ person.name }}</a>{% else %}—{% endif %} · {{ iv.publication_time.strftime('%Y-%m-%d') if iv.publication_time else '' }}{% if iv.publish_status == 'draft' %}（草稿创建时间）{% elif iv.publication_time_inferred %}（录入时间，发布时点待核实）{% else %}（首次发布）{% endif %}</p>
 <div class="engagement">
   <span>👁️ <span id="viewCount">{{ iv.view_count or 0 }}</span> 观看</span>
   <button class="likebtn {{ 'liked' if ('interview', iv.id) in liked_ids else '' }}" data-type="interview" data-id="{{ iv.id }}">❤️ <span class="cnt">{{ iv.like_count or 0 }}</span> 点赞</button>
@@ -31,7 +31,7 @@
 <div class="meta-line">
   {% if iv.period_start or iv.period_end %}<span>📅 {{ story_dates(iv) }}{% if iv.period_precision == 'year' %}（年精度）{% endif %}</span>{% endif %}
   {% if rel_rows %}<span>👥
-    {% for ip, p in rel_rows %}<a href="{{ url_for('main.person_page', family_id=family.id, person_id=p.id) }}">{{ p.name }}</a>{% if ip.role == 'subject' %}（讲述对象）{% endif %}{% if not loop.last %}、{% endif %}{% endfor %}
+    {% for ip, p in rel_rows %}<a href="{{ context_link(url_for('main.person_page', family_id=family.id, person_id=p.id)) }}">{{ p.name }}</a>{% if ip.role == 'subject' %}（讲述对象）{% endif %}{% if not loop.last %}、{% endif %}{% endfor %}
   </span>{% endif %}
 </div>
 
@@ -51,7 +51,7 @@
 <section id="corrections"><h2>家人核实与修正</h2>
 <p class="hint">建议与依据按本故事的可见范围展示；采纳须由作者或有权限的整理人确认并保存修订。</p>
 <details class="disclosure"><summary>提出修正或补充</summary>
-<form method="post" action="{{ url_for('main.propose_correction',family_id=family.id,interview_id=iv.id) }}">
+<form method="post" action="{{ url_for('main.propose_correction',family_id=family.id,interview_id=iv.id,return_to=request.args.get('return_to')) }}">
 <label>关联待核实事项（选填）<select name="verification_id"><option value="">一般修正或补充</option>{% for v in verifs %}<option value="{{ v.id }}">{{ v.text }}</option>{% endfor %}</select></label>
 <label>建议如何修正<textarea name="proposal" rows="3" maxlength="4000" required></textarea></label>
 <label>依据或说明（选填）<textarea name="evidence" rows="2" maxlength="2000"></textarea></label>

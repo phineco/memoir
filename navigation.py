@@ -80,12 +80,19 @@ def safe_return(value, family_id=None):
         return None
     if parts.scheme or parts.netloc or parts.path.startswith('//'):
         return None
-    match = re.fullmatch(r'/f/([^/]+)(?:/(?:stories|album|person/[^/]+|story/[^/]+))?', parts.path)
+    match = re.fullmatch(r'/f/([^/]+)(?:/(?:stories|album|person/[^/]+|story/[^/]+|weekly/[0-9]{4}/[0-9]{1,2}))?', parts.path)
     if match:
         if match[1] != str(family_id):
             return None
     elif parts.path not in ('/account', '/account/stories', '/account/drafts'):
         return None
+    if '/weekly/' in parts.path:
+        from reporting import report_period
+        try:
+            year, week = parts.path.split('/')[-2:]
+            report_period(week,year)
+        except (ValueError,OverflowError):
+            return None
     # Foreign navigation context must not be restored from a personal list either.
     for key, val in parse_qsl(parts.query):
         if key == 'family_id' and val != str(family_id):
@@ -101,15 +108,28 @@ def safe_return(value, family_id=None):
 
 def back_url(default):
     fid = (request.view_args or {}).get('family_id') or request.args.get('family_id')
-    return safe_return(request.args.get('return_to', ''), fid) or default
+    target = safe_return(request.args.get('return_to', ''), fid)
+    if target:
+        from models import Person, Interview, get_session
+        from views import _can_view, _current_user
+        path = urlsplit(target).path
+        if '/person/' in path:
+            if not get_session().query(Person).filter_by(id=path.split('/')[-1],family_id=fid,del_flag=0).first():
+                return default
+        if '/story/' in path:
+            story = get_session().query(Interview).filter_by(id=path.split('/')[-1],family_id=fid,del_flag=0).first()
+            if not story or not _can_view(story,_current_user()):
+                return default
+    return target or default
 
 
 def return_label(default):
     fid=(request.view_args or {}).get('family_id') or request.args.get('family_id')
-    target=safe_return(request.args.get('return_to',''),fid)
+    target=back_url(None)
     if not target:return default
     path=urlsplit(target).path
     if path.startswith('/account/'):return '返回我的内容'
+    if '/weekly/' in path:return '返回周报'
     if '/album' in path:return '返回家庭相册'
     if '/person/' in path:return '返回人物'
     if '/story/' in path or path.endswith('/stories'):return '返回故事'

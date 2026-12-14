@@ -1481,7 +1481,9 @@ def propose_correction(family_id,interview_id):
     s.add(StoryCorrection(interview_id=iv.id,user_id=me.id,proposal=proposal,evidence=evidence,
                           verification_id=vid,status="pending",create_by=me.id))
     s.commit()
-    return redirect(url_for("main.story_detail",family_id=family_id,interview_id=iv.id)+"#corrections")
+    from navigation import back_url
+    return redirect(url_for("main.story_detail",family_id=family_id,interview_id=iv.id,
+                            return_to=back_url(None))+"#corrections")
 
 
 @bp.route("/f/<family_id>/story/<interview_id>/corrections/<correction_id>/review",methods=["POST"])

@@ -1,6 +1,6 @@
 """Task-focused elder pages share the same private services and permissions."""
 import secrets
-from urllib.parse import urlsplit,urlunsplit
+from urllib.parse import urlsplit,urlunsplit,parse_qsl
 
 from flask import Blueprint,abort,current_app,redirect,render_template,request,session,url_for
 from models import InterviewSession,OrganizeRecord,Interview,Draft,Person,get_session
@@ -70,6 +70,35 @@ def tell():
 
 
 
+def list_return(endpoint, family_id):
+    """Reconstruct only supported filters on a known list, never a supplied destination."""
+    from werkzeug.exceptions import HTTPException
+    candidate = request.args.get('source', '')
+    base = url_for(endpoint, family_id=family_id)
+    if not candidate.startswith(url_for(endpoint)+'?') or len(candidate)>2048:
+        return base
+    args = dict(parse_qsl(urlsplit(candidate).query))
+    if args.pop('family_id',family_id) != family_id:
+        return base
+    if endpoint == 'easy.photos':
+        from album import query_photos
+        if args.keys() - {'location','person','date_from','date_to','page','uploader','include_unknown','view','sort'}:
+            return base
+        try:
+            query_photos(family_id,args)
+        except HTTPException:
+            return base
+    else:
+        from views import _visible_filter, _published_only
+        page = args.get('page','1')
+        if args.keys()-{'page'} or not page.isascii() or not page.isdigit() or len(page)>5 or int(page)<1:
+            return base
+        query = get_session().query(Interview).filter_by(family_id=family_id,del_flag=0).filter(_published_only())
+        if int(page)>1 and (int(page)-1)*20 >= _visible_filter(query,get_session(),_current_user()).count():
+            return base
+    return url_for(endpoint,family_id=family_id,**args)
+
+
 @bp.get('/easy/listen')
 def listen():
     family,response=selected()
@@ -93,7 +122,7 @@ def story(family_id,story_id):
     if not row or not story_visible(s,row,_current_user().id,include_drafts=False):abort(404)
     draft=s.query(Draft).filter_by(interview_id=row.id,is_current=True,del_flag=0).order_by(Draft.version.desc()).first()
     from voices import story_context
-    return render_template('easy_story.html',family=family,iv=row,draft=draft,**story_context(row,_current_user()))
+    return render_template('easy_story.html',list_url=list_return('easy.listen',family_id),family=family,iv=row,draft=draft,**story_context(row,_current_user()))
 
 
 @bp.get('/easy/photos')
@@ -114,7 +143,7 @@ def photos():
 def photo(family_id,photo_id):
     from album import photo_or_404,date_label,uploader_info
     family=_family_or_404(family_id);row=photo_or_404(family_id,photo_id);options,labels=uploader_info(family_id)
-    return render_template('easy_photo.html',family=family,photo=row,date_label=date_label,uploader_names=labels)
+    return render_template('easy_photo.html',list_url=list_return('easy.photos',family_id),family=family,photo=row,date_label=date_label,uploader_names=labels)
 
 
 @bp.get('/easy/settings')

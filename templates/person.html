@@ -45,7 +45,7 @@
 <div class="photos">
 {% for ph in photos %}
   <div class="photo">
-    {% if ph.storage_path %}<img src="{{ url_for('album.image',family_id=family.id,photo_id=ph.id,size='thumb') }}" class="photo-img" alt="{{ ph.title or ph.caption or '家庭照片' }}" loading="lazy">{% else %}<div class="photo-ph">📷</div>{% endif %}
+    {% if ph.storage_path %}<a href="{{ context_link(url_for('album.detail',family_id=family.id,photo_id=ph.id)) }}"><img src="{{ url_for('album.image',family_id=family.id,photo_id=ph.id,size='thumb') }}" class="photo-img" alt="{{ ph.title or ph.caption or '家庭照片' }}" loading="lazy"></a>{% else %}<div class="photo-ph">📷</div>{% endif %}
     <div class="photo-cap">{{ ph.photo_year or '年份未知' }} · <a href="{{ context_link(url_for('album.detail',family_id=family.id,photo_id=ph.id)) }}">{{ ph.title or ph.caption or '家庭照片' }}</a>{% if ph.location %} · {{ ph.location }}{% endif %}</div>
     {% if me and (ph.uploaded_by == me.id or is_admin) %}
     <form method="post" action="{{ url_for('main.photo_unlink', family_id=family.id, person_id=person.id, photo_id=ph.id) }}" onsubmit="return confirm('只取消人物关联？家庭相册和故事仍保留照片。')">
@@ -66,7 +66,7 @@
   <h3 class="year">{{ year }} 年</h3>
   <ul class="timeline">
   {% for e in evs %}
-    <li>{% if e.date_precision in ("day","month") %}{{ date_text(e.event_date,e.date_precision,true) }} · {% endif %}<strong>{{ e.title }}</strong>
+    <li>{% if e.date_precision in ("day","month") %}{{ date_text(e.event_date,e.date_precision,true) }} · {% endif %}<strong>{{ e.title }}</strong>{% if e.source_interview_id %} <a href="{{ context_link(url_for('main.story_detail',family_id=family.id,interview_id=e.source_interview_id)) }}">来源故事</a>{% endif %}
       {% if is_admin %}
       <a href="{{ url_for('main.timeline_edit', family_id=family.id, person_id=person.id, event_id=e.id) }}" class="btn-small btn-secondary">编辑</a>
       <form method="post" action="{{ url_for('main.timeline_delete', family_id=family.id, person_id=person.id, event_id=e.id) }}" style="display:inline" onsubmit="return confirm('删除该事件？')">
@@ -80,7 +80,7 @@
 {% endfor %}
 {% if undated %}
   <h3 class="year">待定时间</h3>
-  <ul class="timeline">{% for e in undated %}<li><strong>{{ e.title }}</strong>
+  <ul class="timeline">{% for e in undated %}<li><strong>{{ e.title }}</strong>{% if e.source_interview_id %} <a href="{{ context_link(url_for('main.story_detail',family_id=family.id,interview_id=e.source_interview_id)) }}">来源故事</a>{% endif %}
   {% if is_admin %}
   <a href="{{ url_for('main.timeline_edit', family_id=family.id, person_id=person.id, event_id=e.id) }}" class="btn-small btn-secondary">编辑</a>
   <form method="post" action="{{ url_for('main.timeline_delete', family_id=family.id, person_id=person.id, event_id=e.id) }}" style="display:inline" onsubmit="return confirm('删除该事件？')">

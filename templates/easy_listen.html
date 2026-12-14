@@ -5,7 +5,7 @@
 {% if stories %}<p class="hint">点开故事，再点朗读。</p>{% endif %}
 <div class="easy-actions">
   {% for row in stories %}
-  <a class="btn-secondary easy-story-link" href="{{ url_for('easy.story',family_id=family.id,story_id=row.id) }}">{{ row.topic or '未命名故事' }}</a>
+  <a class="btn-secondary easy-story-link" href="{{ url_for('easy.story',family_id=family.id,story_id=row.id,source=request.full_path.rstrip('?')) }}">{{ row.topic or '未命名故事' }}</a>
   {% else %}
   <p>家人还没有发布您能听的故事。</p>
   <a class="btn-primary" href="{{ url_for('easy.tell',family_id=family.id) }}">我来讲故事</a>
