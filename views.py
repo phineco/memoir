@@ -6,6 +6,7 @@ import re
 from flask import Blueprint, Response, abort, current_app, send_file, jsonify, redirect, render_template, request, session, stream_with_context, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from navigation import login_return
 from known_dates import period, known_date, date_text, existing_precision
 from access import family_role, story_visible
 from reporting import current_period, report_period, local_now
@@ -44,7 +45,7 @@ def _family_login_gate():
             session.pop(key, None)
     if request.path.startswith("/f/"):
         if not _current_user():
-            return redirect(url_for("main.login", next=request.url))
+            return redirect(url_for("main.login", next=request.full_path.removesuffix("?")))
         family_id = (request.view_args or {}).get("family_id")
         if family_id:
             _family_or_404(family_id)
@@ -107,7 +108,7 @@ def register():
         session["user_id"] = u.id
         if invite_code:
             return redirect(url_for("main.join_by_invite", code=invite_code))
-        return redirect(request.args.get("next") or url_for("main.index"))
+        return redirect(login_return(request.args.get("next")))
     return render_template("register.html", invite_code=invite_code, invite=inv,
                            sms_enabled=sms_mod.sms_enabled(), form=request.form)
 
@@ -131,17 +132,16 @@ def login():
             except sms_mod.SMSError as e:
                 return render_template("login.html", error=str(e),
                                        login_mode="sms")
-            session["user_id"] = u.id
-            return redirect(request.args.get("next") or url_for("main.index"))
-        login_id = request.form.get("phone", "").strip()  # 手机号或用户名
-        password = request.form.get("password", "")
-        u = s.query(User).filter(
-            User.del_flag == 0,
-            or_(User.phone == login_id, User.username == login_id)).first()
-        if not u or not u.password_hash or not check_password_hash(u.password_hash, password):
-            return render_template("login.html", error="登录名或密码不正确", login_mode="password")
+        else:
+            login_id = request.form.get("phone", "").strip()  # 手机号或用户名
+            password = request.form.get("password", "")
+            u = s.query(User).filter(
+                User.del_flag == 0,
+                or_(User.phone == login_id, User.username == login_id)).first()
+            if not u or not u.password_hash or not check_password_hash(u.password_hash, password):
+                return render_template("login.html", error="登录名或密码不正确", login_mode="password")
         session["user_id"] = u.id
-        return redirect(request.args.get("next") or url_for("main.index"))
+        return redirect(login_return(request.args.get("next")))
     return render_template("login.html")
 
 

@@ -1,8 +1,9 @@
 """Explicit page ownership and local, permission-checked navigation context."""
 import re
-from urllib.parse import parse_qsl, urlencode, urlsplit
+from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 
-from flask import request, url_for
+from flask import current_app, request, url_for
+from werkzeug.exceptions import HTTPException
 
 
 GROUPS = {
@@ -70,6 +71,36 @@ def context(family=None):
                 admin=bool(family and _is_admin(family, me)),
                 links=[dict(key=key, label=label, href=url_for(endpoint, family_id=family.id))
                        for key, (label, endpoint) in GROUPS.items()] if family else [])
+
+
+def login_return(value):
+    """Keep login on the browser's origin, even behind a proxy with an internal Host."""
+    home = url_for('main.index')
+    if not value or len(value) > 4096 or any(ord(c) < 32 for c in value) or '\\' in value:
+        return home
+
+    # Old login links used request.url. Strip only known origins, never a request header.
+    for origin in (current_app.config['PUBLIC_BASE_URL'], 'http://127.0.0.1:443'):
+        if value.startswith(origin + '/'):
+            value = value[len(origin):]
+            break
+    if not value.startswith('/') or value.startswith('//'):
+        return home
+
+    try:
+        parts = urlsplit(value)
+        path = unquote(parts.path, errors='strict')
+        if ('\\' in path or '//' in path or any(ord(c) < 32 for c in path)
+                or any(segment in ('.', '..') for segment in path.split('/'))):
+            return home
+        # A login redirect is always a GET. Never replay a form or jump back into auth.
+        adapter = current_app.url_map.bind_to_environ(request.environ)
+        endpoint, _ = adapter.match(path, method='GET')
+    except (HTTPException, ValueError):
+        return home
+    if endpoint in ('main.login', 'main.logout', 'main.register', 'main.forgot_password', 'easy_pwa.login'):
+        return home
+    return urlunsplit(('', '', parts.path, parts.query, parts.fragment))
 
 
 def safe_return(value, family_id=None):
