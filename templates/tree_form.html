@@ -8,6 +8,24 @@
 <form method="post">
   <label>姓名 *<br><input name="name" class="full" value="{{ form.get('name','') if form else '' }}" required></label>
   <div class="form-row">
+    <label>配偶
+      <select name="spouse_id">
+        <option value="">（无）</option>
+        {% for sp in persons %}{% if not person or sp.id != person.id %}<option value="{{ sp.id }}" {% if form and form.get('spouse_id') == sp.id %}selected{% endif %}>{{ sp.name }}</option>{% endif %}{% endfor %}
+      </select>
+    </label>
+
+    <label>关联登录账号（"这是我"）
+      <select name="link_user_id">
+        <option value="">（不关联）</option>
+        {% for u in users %}
+        <option value="{{ u.id }}" {% if form and form.get('link_user_id') == u.id %}selected{% endif %}>{{ u.nickname or u.phone }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </div>
+  <p class="hint">可选关联本家庭的登录成员，也可暂不关联、以后再补；同一账号在本家庭只能关联一个人物。</p>
+  <div class="form-row">
     <label>挂靠到（上级人物）
       <select name="parent_id">
         <option value="0">（顶层，无上级）</option>
@@ -18,11 +36,11 @@
     </label>
     <label>关系/称谓 <input name="relation" value="{{ form.get('relation','') if form else '' }}" placeholder="如：三叔"></label>
   </div>
+  <p class="hint">配偶会在家族树中同层并排，不受同辈排序数字或原有挂靠层级影响。添加配偶可将上级留空；上级用于记录真实的上一辈关系，不要为了排版把配偶设为上级。排序数字越小，同辈越靠前。</p>
   <div class="form-row">
     <label>别名（逗号分隔） <input name="aliases" value="{{ form.get('aliases','') if form else '' }}" placeholder="如：建军，三儿"></label>
     <label>同辈排序 <input name="sort" type="number" value="{{ form.get('sort', 0) if form else 0 }}"></label>
   </div>
-  <p class="hint">配偶会在家族树中同层并排，不受同辈排序数字或原有挂靠层级影响。添加配偶可将上级留空；上级用于记录真实的上一辈关系，不要为了排版把配偶设为上级。排序数字越小，同辈越靠前。</p>
   {% include "_life_dates.html" %}
   <label>生存状态
     <select name="life_status">
@@ -40,12 +58,6 @@
         <option value="F" {% if form and form.get('gender') == 'F' %}selected{% endif %}>女</option>
       </select>
     </label>
-    <label>配偶
-      <select name="spouse_id">
-        <option value="">（无）</option>
-        {% for sp in persons %}{% if not person or sp.id != person.id %}<option value="{{ sp.id }}" {% if form and form.get('spouse_id') == sp.id %}selected{% endif %}>{{ sp.name }}</option>{% endif %}{% endfor %}
-      </select>
-    </label>
     <label>状态
       <select name="status">
         {% for v, label in [('pending','⏳待采访'),('doing','📝整理中'),('drafted','✅初稿完成'),('verified','✔️已核实定稿')] %}
@@ -55,17 +67,6 @@
     </label>
   </div>
   <label>备注/线索（逗号分隔）<br><input name="notes" class="full" value="{{ form.get('notes','') if form else '' }}"></label>
-  <div class="form-row">
-    <label>关联登录账号（"这是我"）
-      <select name="link_user_id">
-        <option value="">（不关联）</option>
-        {% for u in users %}
-        <option value="{{ u.id }}" {% if form and form.get('link_user_id') == u.id %}selected{% endif %}>{{ u.nickname or u.phone }}</option>
-        {% endfor %}
-      </select>
-    </label>
-  </div>
-  <p class="hint">可选关联本家庭的登录成员，也可暂不关联、以后再补；同一账号在本家庭只能关联一个人物。</p>
   <div class="form-actions">
     <button type="submit" class="btn-primary">{% if mode == 'edit' %}保存修改{% else %}添加{% endif %}</button>
     <a class="btn-secondary" href="{{ url_for('main.person_page',family_id=family.id,person_id=person.id) if mode=='edit' else url_for('main.family_home',family_id=family.id) }}">取消</a>
