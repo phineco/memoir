@@ -2,7 +2,8 @@
 {% block title %}{{ '编辑照片资料' if photo else '上传照片' }} · {{ family.name }}{% endblock %}
 {% block nav %}{% include '_family_nav.html' %}{% endblock %}
 {% block content %}
-<a class="btn-secondary" href="{{ url_for('album.index',family_id=family.id) }}">返回家庭相册</a>
+{% if photo %}<a class="btn-secondary" data-restore-list href="{{ back_url(url_for('album.detail',family_id=family.id,photo_id=photo.id)) }}">返回照片</a>
+{% else %}<a class="btn-secondary" href="{{ url_for('album.index',family_id=family.id) }}">返回家庭相册</a>{% endif %}
 <h1>{{ '编辑照片资料' if photo else '上传照片' }}</h1>
 <p class="hint">相册里的照片全家成员可见；即使插入私密文章，照片在相册中的范围仍是全家。请确认照片适合家庭共享。</p>
 {% if error %}<p class="error" role="alert">{{ error }}{% if not photo %} 请重新选择原图；已填写的文字仍保留。{% endif %}</p>{% endif %}

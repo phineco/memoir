@@ -246,8 +246,8 @@ def detail(family_id,photo_id):
     family=_family_or_404(family_id);photo=photo_or_404(family_id,photo_id)
     user=get_session().query(User.id,User.nickname,User.del_flag).filter_by(id=photo.uploaded_by).first() if photo.uploaded_by else None
     person=get_session().query(Person).filter_by(id=photo.person_id,family_id=family_id,del_flag=0).first() if photo.person_id else None
-    from navigation import safe_return
-    source=safe_return(request.args.get('return_to',''),family_id)
+    from navigation import back_url
+    source=back_url(None)
     neighbors=[]
     if source and urlsplit(source).path==url_for('album.index',family_id=family_id):
         args=MultiDict(parse_qsl(urlsplit(source).query))
@@ -268,7 +268,7 @@ def detail(family_id,photo_id):
                         neighbors.append((label,url_for('album.detail',family_id=family_id,photo_id=neighbor.id,return_to=target)))
         except HTTPException:
             source=None
-    return render_template('album_detail.html',family=family,photo=photo,date_label=date_label,photo_person=person,neighbors=neighbors,
+    return render_template('album_detail.html',source=source,family=family,photo=photo,date_label=date_label,photo_person=person,neighbors=neighbors,
                            uploader_name=uploader_label(user),
                            can_manage=photo.uploaded_by==_current_user().id or _is_admin(family,_current_user()))
 
@@ -285,7 +285,11 @@ def edit(family_id,photo_id):
     changed=s.query(Photo).filter_by(id=photo.id,family_id=family_id,del_flag=0,metadata_version=photo.metadata_version).update(
         dict(**values,metadata_version=photo.metadata_version+1,update_by=_current_user().id,update_date=local_now()),synchronize_session=False)
     if changed!=1:s.rollback();abort(409,'照片资料已更新，请刷新后核对。')
-    s.commit();return redirect(url_for('album.detail',family_id=family_id,photo_id=photo_id))
+    s.commit()
+    from navigation import back_url
+    detail_url = url_for('album.detail',family_id=family_id,photo_id=photo_id)
+    target = back_url(detail_url)
+    return redirect(target if urlsplit(target).path == detail_url else detail_url)
 
 
 def remove_photo(family,photo):

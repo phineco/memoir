@@ -82,7 +82,7 @@ def safe_return(value, family_id=None):
         return None
     if parts.scheme or parts.netloc or parts.path.startswith('//'):
         return None
-    match = re.fullmatch(r'/f/([^/]+)(?:/(?:stories|album|person/[^/]+|story/[^/]+|weekly/[0-9]{4}/[0-9]{1,2}))?', parts.path)
+    match = re.fullmatch(r'/f/([^/]+)(?:/(?:stories|album(?:/[^/]+)?|person/[^/]+|story/[^/]+|weekly/[0-9]{4}/[0-9]{1,2}))?', parts.path)
     if match:
         if match[1] != str(family_id):
             return None
@@ -97,7 +97,7 @@ def safe_return(value, family_id=None):
             return None
     # Foreign navigation context must not be restored from a personal list either.
     for key, val in parse_qsl(parts.query):
-        if key == 'family_id' and val != str(family_id):
+        if key in ('family_id','scope_family') and val != str(family_id):
             from flask import has_request_context
             if not has_request_context():return None
             from views import _current_user
@@ -115,6 +115,10 @@ def back_url(default):
         from models import Person, Interview, get_session
         from views import _can_view, _current_user
         path = urlsplit(target).path
+        if '/album/' in path:
+            from models import Photo
+            if not get_session().query(Photo.id).filter_by(id=path.split('/')[-1],family_id=fid,del_flag=0).first():
+                return default
         if '/person/' in path:
             if not get_session().query(Person).filter_by(id=path.split('/')[-1],family_id=fid,del_flag=0).first():
                 return default
@@ -132,6 +136,7 @@ def return_label(default):
     path=urlsplit(target).path
     if path.startswith('/account/'):return '返回我的内容'
     if '/weekly/' in path:return '返回周报'
+    if '/album/' in path:return '返回照片'
     if '/album' in path:return '返回家庭相册'
     if '/person/' in path:return '返回人物'
     if '/story/' in path or path.endswith('/stories'):return '返回故事'

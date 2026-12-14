@@ -57,7 +57,9 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAAAuKetIAAAAZElEQVR4n
   await nav(()=>page.locator('.album-card').click());await nav(()=>page.getByRole('link',{name:'编辑照片资料',exact:true}).click());
   await page.locator('[name=caption]').fill('四代人在院子里合影');await nav(()=>page.getByRole('button',{name:'保存照片资料'}).click());
   assert(await page.getByText('四代人在院子里合影',{exact:true}).isVisible());
+  assert.equal(new URL(await page.getByRole('link',{name:'← 返回家庭相册'}).getAttribute('href'),base).searchParams.get('uploader'),'user:ui-user');
   await nav(()=>page.getByRole('link',{name:'用这张照片写文章'}).click());
+  assert.equal(new URL(new URL(page.url()).searchParams.get('return_to'),base).pathname,'/f/ui/album/'+first);
   await page.locator('#picker-results button').first().waitFor();
   assert.equal(await page.locator('#picker-results button').count(),1,'photo detail opens the selected photo');
   assert.match(await page.locator('#picker-results').innerText(),/上传人：测试家人/);
