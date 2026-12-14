@@ -1,11 +1,17 @@
 {% extends 'easy_base.html' %}
 {% block title %}我的记录 · 家音{% endblock %}
 {% block content %}
+{% macro pager(name) %}
+{% set page,pages=paging[name] %}{% if pages>1 %}<nav class="form-actions">
+{% if page>1 %}<a class="btn-secondary" href="{{ page_url(name,page-1) }}">上一页</a>{% endif %}
+第 {{ page }} / {{ pages }} 页
+{% if page<pages %}<a class="btn-secondary" href="{{ page_url(name,page+1) }}">下一页</a>{% endif %}
+</nav>{% endif %}{% endmacro %}
 <h1>我的记录</h1>
 {% if interviews or materials or drafts %}
 <p class="hint">只有您能看到这些记录。</p>
 {% if interviews %}
-<h2>讲述记录</h2>
+<h2 id="interviews">讲述记录</h2>
 {% for row in interviews %}
   <section class="disclosure easy-entry">
     <strong>{{ row.narrator_label or topics.get(row.topic, ('讲故事',))[0] }}</strong>
@@ -14,27 +20,27 @@
     <a class="btn-secondary" href="{{ url_for('interview.detail',family_id=family.id,session_id=row.id) }}">{{ '继续讲述' if row.state in ['active','paused'] else '查看记录' }}</a>
   </section>
 {% endfor %}
+{{ pager('interviews') }}
 {% endif %}
 {% if materials %}
-<h2>待整理的文字</h2>
+<h2 id="materials">待整理的文字</h2>
 {% for row in materials %}
   <section class="disclosure easy-entry">
     <strong>{{ row.topic or '未命名原稿' }}</strong>
     <a class="btn-secondary" href="{{ url_for('organize.detail',family_id=family.id,record_id=row.id) }}">{{ '继续核对' if row.preview else '整理成文' }}</a>
   </section>
 {% endfor %}
+{{ pager('materials') }}
 {% endif %}
 {% if drafts %}
-<h2>我的故事草稿</h2>
+<h2 id="drafts">我的故事草稿</h2>
 {% for row in drafts %}
   <section class="disclosure easy-entry">
     <strong>{{ row.topic or '未命名草稿' }}</strong>
     <a class="btn-secondary" href="{{ url_for('main.edit_article',family_id=family.id,interview_id=row.id) }}">打开草稿（完整版）</a>
   </section>
 {% endfor %}
-{% endif %}
-{% if interviews|length==20 or materials|length==20 or drafts|length==20 %}
-<p class="hint">每组显示最近20项，更多历史可到完整版个人中心查看。</p>
+{{ pager('drafts') }}
 {% endif %}
 {% else %}
 <p>您还没有留下记录。</p>

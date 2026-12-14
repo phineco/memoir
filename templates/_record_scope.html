@@ -1,0 +1,7 @@
+{% if not easy_mode %}
+<nav aria-label="记录所属家庭" class="task-row">
+{% if family %}<span>当前家庭 · {{ family.name }}</span><a class="btn-secondary" href="{{ url_for(request.endpoint) }}">全部有效家庭</a>
+{% else %}<span>全部有效家庭</span>{% for f in families %}<a class="btn-secondary" href="{{ url_for(request.endpoint,family_id=f.id) }}">{{ f.name }}</a>{% endfor %}{% endif %}
+<a href="{{ url_for('main.account',family_id=family.id if family else none) }}">返回个人中心</a>
+</nav>
+{% endif %}

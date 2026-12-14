@@ -35,3 +35,28 @@ def test_interview_pages_and_account_entry(client, login):
     login('owner-a')
     assert client.get(path).status_code == 404
     assert get_session().query(InterviewSession).one().id not in client.get('/account/interviews').get_data(as_text=True)
+
+
+def test_same_timestamp_paging_and_active_scope(app,client,login):
+    import datetime
+    import re
+    app.config['EASY_ENABLED']=True
+    login()
+    s=get_session()
+    s.add(FamilyMember(id='shared',user_id='owner-a',family_id='b',role='member'))
+    for n in range(52):
+        s.add(InterviewSession(id=f'rec-{n:02}',family_id='b' if n==51 else 'a',user_id='owner-a',
+            question='问题',update_date=datetime.datetime(2026,1,1),narrator_label=f'称谓{n:02}'))
+    s.commit()
+    for path, key, count in [('/account/interviews?', 'page',52),('/f/a/interviews?', 'page',51),
+                             ('/easy/records?family_id=a&','interviews',51)]:
+        found=[]
+        for page in (1,2,3):
+            r=client.get(path+key+'='+str(page))
+            assert r.status_code==200 and ('下一页' in r.text)==(page<3)
+            found+=re.findall(r'称谓([0-9]{2})',r.text)
+        assert found==[f'{n:02}' for n in range(count)]
+    s=get_session()
+    s.get(FamilyMember,'shared').del_flag=1
+    s.commit()
+    assert '称谓51' not in client.get('/account/interviews?page=3').text

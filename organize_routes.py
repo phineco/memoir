@@ -1,6 +1,5 @@
 """Private materials and explicit user actions; all mutations require CSRF."""
 import io
-import math
 import secrets
 from pathlib import Path
 
@@ -42,14 +41,10 @@ def index(family_id=None):
     s = get_session()
     query = s.query(OrganizeRecord).filter_by(user_id=me.id, del_flag=0).filter(
         OrganizeRecord.family_id.in_([family.id] if family else list(by_id)))
-    try:
-        page = max(1, int(request.args.get('page', '1')))
-    except ValueError:
-        abort(400)
-    pages = max(1, math.ceil(query.count() / 20))
-    page = min(page, pages)
-    rows = [(r, by_id[r.family_id]) for r in query.order_by(OrganizeRecord.update_date.desc(), OrganizeRecord.id).limit(20).offset((page-1)*20)]
-    return render_template('organize_list.html', family=family, rows=rows, page=page, pages=pages,
+    from record_pages import paginate
+    entries, page, pages = paginate(query, OrganizeRecord)
+    rows = [(r, by_id[r.family_id]) for r in entries]
+    return render_template('organize_list.html', family=family, families=families, rows=rows, page=page, pages=pages,
                            page_url=lambda value: url_for('organize.index', family_id=family_id, page=value))
 
 

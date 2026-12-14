@@ -33,8 +33,14 @@ def private(response):
 def index(family_id=None):
     family = _family_or_404(family_id) if family_id else None
     families = [family] if family else _families_for_user(_current_user())
-    rows = get_session().query(InterviewSession).filter_by(user_id=_current_user().id, del_flag=0).filter(InterviewSession.family_id.in_([f.id for f in families]),InterviewSession.state!='deleted').order_by(InterviewSession.update_date.desc()).limit(50).all()
-    return render_template('interviews.html', family=family, rows=rows, families=families)
+    query = get_session().query(InterviewSession).filter_by(
+        user_id=_current_user().id, del_flag=0).filter(
+        InterviewSession.family_id.in_([f.id for f in families]), InterviewSession.state!='deleted')
+    from record_pages import paginate
+    rows, page, pages = paginate(query, InterviewSession)
+    return render_template('interviews.html', family=family, rows=rows, families=families,
+        family_names={f.id:f.name for f in families}, page=page, pages=pages,
+        page_url=lambda n: url_for('interview.index', family_id=family_id, page=n))
 
 
 @bp.route('/f/<family_id>/interview/new', methods=['GET', 'POST'])

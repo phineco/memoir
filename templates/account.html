@@ -12,7 +12,7 @@
 <h2 id="account-group-{{ loop.index }}">{{ title }}</h2>
 <div class="menu-buttons">
 {% for endpoint,label,kind in items %}
-<a class="btn-primary menu-button" href="{{ url_for(endpoint,family_id=family.id if family else none,kind=kind or none,switch=1 if endpoint=='main.index' else none) }}">{{ label }}</a>
+<a class="btn-primary menu-button" href="{{ url_for(endpoint,family_id=family.id if family and endpoint not in ('organize.index','interview.index') else none,kind=kind or none,switch=1 if endpoint=='main.index' else none) }}">{{ label }}</a>
 {% endfor %}
 </div>
 </section>

@@ -56,10 +56,24 @@ def records():
     if response:return response
     s=get_session();uid=_current_user().id
     from interviewing import TOPICS
-    interviews=s.query(InterviewSession).filter_by(family_id=family.id,user_id=uid,del_flag=0).filter(InterviewSession.state!='deleted').order_by(InterviewSession.update_date.desc()).limit(20).all()
-    materials=s.query(OrganizeRecord).filter_by(family_id=family.id,user_id=uid,del_flag=0,story_id=None).order_by(OrganizeRecord.update_date.desc()).limit(20).all()
-    drafts=s.query(Interview).filter_by(family_id=family.id,author_id=uid,del_flag=0,publish_status='draft').order_by(Interview.update_date.desc()).limit(20).all()
-    return render_template('easy_records.html',family=family,interviews=interviews,materials=materials,drafts=drafts,topics=TOPICS)
+    from record_pages import paginate
+    groups = {
+        'interviews': (InterviewSession, s.query(InterviewSession).filter_by(
+            family_id=family.id,user_id=uid,del_flag=0).filter(InterviewSession.state!='deleted')),
+        'materials': (OrganizeRecord, s.query(OrganizeRecord).filter_by(
+            family_id=family.id,user_id=uid,del_flag=0,story_id=None)),
+        'drafts': (Interview, s.query(Interview).filter_by(
+            family_id=family.id,author_id=uid,del_flag=0,publish_status='draft')),
+    }
+    rows, paging = {}, {}
+    for name,(model,query) in groups.items():
+        rows[name], page, pages = paginate(query, model, name)
+        paging[name] = (page, pages)
+    def page_url(group, number):
+        args = {k:p for k,(p,_) in paging.items() if p>1}
+        args[group] = number
+        return url_for('easy.records',family_id=family.id,_anchor=group,**args)
+    return render_template('easy_records.html',family=family,topics=TOPICS,paging=paging,page_url=page_url,**rows)
 
 
 @bp.get('/easy/tell')

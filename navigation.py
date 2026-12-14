@@ -58,6 +58,8 @@ def context(family=None):
     me = _current_user()
     families = _families_for_user(me) if me else []
     group, title = PAGES.get(request.endpoint, (None, ''))
+    if not family and request.endpoint in ('interview.index','organize.index'):
+        group = None
     if request.endpoint == 'main.article_export' and request.args.get('scope') != 'family':
         group, title = None, '导出我的文章'
     if request.endpoint and request.endpoint.startswith('privacy.'):
