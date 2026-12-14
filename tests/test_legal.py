@@ -71,6 +71,12 @@ def test_invited_registration_records_real_acceptance_and_joins_once(client):
     add_sms_and_invite()
     start=datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
     response=client.post('/register?invite=legal-test-invite',data=registration_data())
+    assert response.location.endswith('/join/legal-test-invite')
+    assert get_session().query(Invite).one().used_count == 0
+    assert '确认加入' in client.get(response.location).text
+    with client.session_transaction() as sess:
+        token = sess['_csrf']
+    response=client.post(response.location,data={'csrf_token':token})
     assert response.location.endswith('/f/a')
     s=get_session();user=s.query(User).filter_by(phone='13800001234').one()
     record=s.query(LegalAcceptance).one()

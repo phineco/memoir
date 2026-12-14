@@ -191,5 +191,9 @@ def test_invites_and_published_password_shares_still_work(client, login):
     assert "Shared Title" in client.post("/s/share-a", data={"password": "test-password"}).get_data(as_text=True)
     login("outsider")
     assert client.get("/f/a").status_code == 404
-    assert client.get("/join/join-a").status_code == 302
+    assert client.get("/join/join-a").status_code == 200
+    assert client.get("/f/a").status_code == 404
+    with client.session_transaction() as sess:
+        token = sess['_csrf']
+    assert client.post("/join/join-a", data={'csrf_token':token}).status_code == 302
     assert client.get("/f/a").status_code == 200

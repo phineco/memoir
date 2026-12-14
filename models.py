@@ -597,7 +597,7 @@ class SmsCode(AuditMixin, Base):
 
 
 class Invite(AuditMixin, Base):
-    """家庭邀请码：被邀请人注册/登录后自动入家庭。"""
+    """家庭邀请码：被邀请人注册/登录后确认加入。"""
     __tablename__ = "invites"
     family_id = Column(String(64), index=True)
     code = Column(String(16), unique=True)

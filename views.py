@@ -102,16 +102,10 @@ def register():
                               accepted_at=datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None),
                               create_by=u.id))
         s.flush()
-        if inv:
-            _join_family(s, inv.family_id, u.id, u.id)
-            inv.used_count = (inv.used_count or 0) + 1
-            s.commit()
-        else:
-            s.commit()
+        s.commit()
         session["user_id"] = u.id
-        if inv:
-            return redirect(url_for("main.family_home",
-                                    family_id=inv.family_id))
+        if invite_code:
+            return redirect(url_for("main.join_by_invite", code=invite_code))
         return redirect(request.args.get("next") or url_for("main.index"))
     return render_template("register.html", invite_code=invite_code, invite=inv,
                            sms_enabled=sms_mod.sms_enabled(), form=request.form)
@@ -750,7 +744,7 @@ def family_manage(family_id, section):
                 resettable_ids.add(u.id)
     invites = s.query(Invite).filter_by(
         family_id=family_id, del_flag=0).order_by(
-        Invite.create_date.desc()).limit(10).all()
+        Invite.create_date.desc(), Invite.id).all()
 
     def take_notice(key, target):
         if section != target:
@@ -2724,21 +2718,46 @@ def forgot_password():
                            sms_enabled=sms_mod2.sms_enabled())
 
 
-def _join_family(s, family_id, user_id, me_id):
-    """用户加入家庭（幂等）。"""
+def _confirm_invite(s, code, user):
+    """Serialize allocation before reading membership, including separate links to the same family."""
+    from transaction_locks import serialize_sqlite
     from models import new_id
-    m = s.query(FamilyMember).filter_by(
-        family_id=family_id, user_id=user_id).first()
-    now = datetime.datetime.now()
-    if m:
-        if m.del_flag:
-            m.del_flag = 0
-            m.update_by = me_id
-            m.update_date = now
-    else:
-        s.add(FamilyMember(id=new_id(), family_id=family_id, user_id=user_id,
-                           role="member", create_by=me_id, create_date=now))
+    serialize_sqlite(s, user.id)
+    inv = s.query(Invite).filter_by(code=code, del_flag=0).with_for_update().first()
+    if not inv:
+        return None
+    family = s.query(Family).filter_by(id=inv.family_id, del_flag=0).with_for_update().first()
+    if not family:
+        return None
+    m = s.query(FamilyMember).filter_by(family_id=family.id, user_id=user.id).with_for_update().first()
+    if (m and not m.del_flag) or (not m and family.owner_user_id == user.id):
+        return family.id
+    if not _invite_active(inv):
+        return None
+    if not m:
+        m = FamilyMember(id=new_id(), family_id=family.id, user_id=user.id, create_by=user.id)
+        s.add(m)
+    m.role = "member"
+    m.del_flag = 0
+    m.update_by = user.id
+    m.update_date = datetime.datetime.now()
+    inv.used_count = (inv.used_count or 0) + 1
+    return family.id
+
+
+@bp.post("/f/<family_id>/invites/<invite_id>/revoke")
+def invite_revoke(family_id, invite_id):
+    from forms import require_csrf
+    require_csrf()
+    if not _is_admin(_family_or_404(family_id), _current_user()):
+        abort(403)
+    s = _s()
+    changed = s.query(Invite).filter_by(id=invite_id, family_id=family_id, del_flag=0).update(
+        dict(del_flag=1, update_by=_current_user().id, update_date=datetime.datetime.now()))
+    if not changed:
+        abort(404)
     s.commit()
+    return redirect(url_for('main.family_manage', family_id=family_id, section='invites'))
 
 
 @bp.route("/f/<family_id>/invites/create", methods=["POST"])
@@ -2807,18 +2826,22 @@ def invite_qr(family_id, invite_id):
     return response
 
 
-@bp.route("/join/<code>")
+@bp.route("/join/<code>", methods=["GET", "POST"])
 def join_by_invite(code):
-    """邀请链接：登录后自动入家庭；未登录先去注册（带邀请码）。"""
-    inv = _valid_invite(code)
-    if not inv:
-        return render_template("join.html", invite=None)
     me = _current_user()
     s = _s()
-    fam = s.query(Family).filter_by(id=inv.family_id, del_flag=0).first()
-    if me:
-        _join_family(s, inv.family_id, me.id, me.id)
-        inv.used_count = (inv.used_count or 0) + 1
+    if request.method == "POST":
+        from forms import require_csrf
+        if not me:
+            return redirect(url_for("main.login", next=request.path))
+        require_csrf()
+        fid = _confirm_invite(s, code, me)
+        if not fid:
+            s.rollback()
+            return render_template("join.html", invite=None), 410
         s.commit()
-        return redirect(url_for("main.family_home", family_id=inv.family_id))
-    return render_template("join.html", invite=inv, family=fam)
+        return redirect(url_for("main.family_home", family_id=fid))
+    inv = _valid_invite(code)
+    fam = s.query(Family).filter_by(id=inv.family_id, del_flag=0).first() if inv else None
+    return render_template("join.html", invite=inv, family=fam, me=me,
+                           joined=bool(me and fam and family_role(s, fam.id, me.id)))

@@ -108,3 +108,57 @@ def test_invalid_public_origin_is_rejected(value):
 
 def test_public_origin_normalizes_trailing_slash():
     assert public_base_url('https://family.scyllatech.cn/')=='https://family.scyllatech.cn'
+
+
+def confirm(client, path):
+    with client.session_transaction() as session:
+        token = session['_csrf']
+    return client.post(path, data={'csrf_token':token})
+
+
+def test_preview_repeat_reentry_and_revoke(client,login):
+    key=add_invite()
+    path='/join/test-invite-a'
+    login('member-a')
+    assert client.get(path).status_code==200
+    assert get_session().get(Invite,key).used_count==0
+    login('outsider')
+    assert '确认加入' in client.get(path).text
+    assert confirm(client,path).status_code==302
+    assert confirm(client,path).status_code==302
+    assert get_session().get(Invite,key).used_count==1
+    login()
+    assert '停用邀请' in client.get('/f/a/manage/invites').text
+    assert confirm(client,'/f/a/invites/qr-a/revoke').status_code==302
+    assert '邀请无效' in client.get(path).text
+
+
+def test_concurrent_last_slot_and_person_creation(app, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    import models
+    models.init_db('sqlite:///'+str(tmp_path/'parallel.sqlite'))
+    models.Base.metadata.create_all(models._engine)
+    s=get_session()
+    s.add_all([models.Family(id='a', name='家', owner_user_id='o'),
+               FamilyMember(id='ma',family_id='a',user_id='o',role='owner')])
+    s.add_all([models.User(id=uid,username=uid) for uid in ['o','x','y']])
+    key=add_invite(max_uses=1)
+    models._Session.remove()
+    gate=Barrier(2)
+    def run(task):
+        with app.test_client() as c:
+            with c.session_transaction() as session:
+                session['user_id']='o' if task=='person' else task
+                session['_csrf_user']=session['user_id']
+                session['_csrf']='testing'
+            gate.wait(timeout=10)
+            if task=='person':
+                return c.post('/f/a/tree/add',data={'name':'家人'}).status_code
+            return c.post('/join/test-invite-a',data={'csrf_token':'testing'}).status_code
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(run,['x','y']))==[302,410]
+        assert list(pool.map(run,['person','person']))==[302,302]
+    assert get_session().get(Invite,key).used_count==1
+    assert get_session().query(FamilyMember).count()==2
+    assert get_session().query(models.Person).count()==2

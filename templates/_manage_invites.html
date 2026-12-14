@@ -11,7 +11,7 @@
   </form>
 </section>
 <section aria-labelledby="invite-history-heading" class="management-history">
-  <div class="management-section-heading"><h2 id="invite-history-heading">最近的邀请</h2><p class="hint">显示最近 10 条；链接和二维码共用有效期及使用次数。</p></div>
+  <div class="management-section-heading"><h2 id="invite-history-heading">邀请记录</h2><p class="hint">链接和二维码共用有效期及使用次数。</p></div>
 {% if invites %}
 <ul class="card-list">
   {% for inv in invites %}
@@ -19,7 +19,9 @@
     {% if invite_active(inv) %}
     <div><p class="hint">邀请链接</p><a class="invite-link" href="{{ invite_url(inv.code) }}" target="_blank" rel="noopener noreferrer">{{ invite_url(inv.code) }}</a>
     <p class="hint">已用 {{ inv.used_count or 0 }}{% if inv.max_uses %}/{{ inv.max_uses }}{% endif %} 次 · {{ inv.expire_at.strftime('%Y-%m-%d') if inv.expire_at else '长期' }}有效</p>
-    <div class="form-actions"><a class="btn-secondary" href="{{ url_for('main.invite_qr',family_id=family.id,invite_id=inv.id,download=1) }}">下载二维码（PNG）</a></div></div>
+    <div class="form-actions"><a class="btn-secondary" href="{{ url_for('main.invite_qr',family_id=family.id,invite_id=inv.id,download=1) }}">下载二维码（PNG）</a>
+    <form method="post" action="{{ url_for('main.invite_revoke',family_id=family.id,invite_id=inv.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-secondary">停用邀请及二维码</button></form></div></div>
     <img class="invite-qr" src="{{ url_for('main.invite_qr',family_id=family.id,invite_id=inv.id) }}" alt="家庭邀请二维码，扫描后打开上方邀请链接" loading="lazy" width="256" height="256">
     {% else %}
     <div><p>此邀请已过期或使用次数已用尽</p><p class="hint">请生成新的邀请，原二维码不会延长有效期。</p></div>

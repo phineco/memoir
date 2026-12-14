@@ -3,11 +3,17 @@
 {% block content %}
 {% if invite and family %}
 <h1>📨 加入「{{ family.name }}」</h1>
-<p>你被邀请加入这个家庭的回忆录。注册或登录后自动成为成员。</p>
+{% if joined %}<a class="btn-primary" href="{{ url_for('main.family_home',family_id=family.id) }}">已加入，进入家庭</a>
+{% elif me %}
+<p>将以「{{ me.nickname or me.username or '当前账号' }}」作为普通成员加入，家庭成员可以看到你的昵称。</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button class="btn-primary">确认加入</button> <a href="{{ url_for('main.index') }}">暂不加入</a></form>
+{% else %}<p>请先登录或注册，再确认是否加入。</p>
 <p>
-  <a href="{{ url_for('main.register', invite=invite.code) }}" class="btn-primary" style="text-decoration:none">注册并加入</a>
-  <a href="{{ url_for('main.login', next=url_for('main.join_by_invite', code=invite.code)) }}" class="btn-small btn-secondary">登录并加入</a>
+  <a href="{{ url_for('main.register', invite=invite.code) }}" class="btn-primary" style="text-decoration:none">注册账号</a>
+  <a href="{{ url_for('main.login', next=url_for('main.join_by_invite', code=invite.code)) }}" class="btn-small btn-secondary">已有账号，去登录</a>
 </p>
+{% endif %}
 {% else %}
 <h1>邀请无效</h1>
 <p class="hint">这个邀请链接不存在、已过期或已用完。请联系家庭管理员重新生成。</p>
