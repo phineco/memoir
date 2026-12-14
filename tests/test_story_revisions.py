@@ -3,7 +3,7 @@ from models import Draft,Interview,StoryCorrection,VerificationItem,get_session
 
 def test_author_revises_published_with_history_and_stale_conflict(client,login):
     login();assert client.get('/f/a/story/public-a/edit').status_code==200
-    form={'topic':'Revised','content':'<p>Corrected</p>','revision_reason':'Family checked','base_version':'1','action':'publish'}
+    form={'topic':'Revised','content':'<p>Corrected</p>','visibility':'public','revision_reason':'Family checked','base_version':'1','action':'publish'}
     assert client.post('/f/a/story/public-a/edit',data=form).status_code==302
     versions=get_session().query(Draft).filter_by(interview_id='public-a').order_by(Draft.version).all()
     assert len(versions)==2 and versions[0].content=='content-public-a' and not versions[0].is_current
@@ -22,7 +22,7 @@ def test_correction_only_accepted_with_successful_revision(client,login):
     login()
     assert client.post(f'/f/a/story/public-a/corrections/{cid}/review',data={'action':'accept'}).status_code==302
     assert get_session().query(StoryCorrection).one().status=='pending'
-    data={'topic':'Corrected','content':'<p>Corrected date</p>','revision_reason':'Checked photo','base_version':'1','correction_id':cid}
+    data={'topic':'Corrected','content':'<p>Corrected date</p>','visibility':'public','revision_reason':'Checked photo','base_version':'1','correction_id':cid}
     assert client.post('/f/a/story/public-a/edit',data=data).status_code==302
     assert get_session().query(StoryCorrection).one().status=='accepted'
     assert get_session().query(VerificationItem).filter_by(id='v-public-a').one().status=='resolved'

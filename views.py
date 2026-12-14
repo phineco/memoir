@@ -308,17 +308,30 @@ def _family_member_users(s, family_id):
     rows = s.query(FamilyMember, User).join(
         User, FamilyMember.user_id == User.id
     ).filter(FamilyMember.family_id == family_id,
-             FamilyMember.del_flag == 0, User.del_flag == 0).all()
+             FamilyMember.del_flag == 0, FamilyMember.role.in_(("owner","admin","member")),
+             User.del_flag == 0)
+    rows = (rows.with_for_update() if request.method == "POST" else rows).all()
     return [(u.id, u.nickname or u.phone or u.username or u.id)
             for m, u in rows]
 
 
+def _reader_error(s, family_id, me, form, publishing):
+    vis = form.get("visibility")
+    if not vis and not publishing:
+        return None
+    if vis not in ("private", "specific", "public"):
+        return "请选择发布后的可见范围。"
+    if vis == "specific":
+        selected = set(form.getlist("viewer_ids"))
+        active = {uid for uid, _ in _family_member_users(s, family_id)} - {me.id}
+        if not selected or not selected <= active:
+            return "请重新选择至少一位仍在本家庭的读者。"
+    return None
+
+
 def _save_visibility(s, iv, form, family_id, me):
-    """保存故事可见性：visibility + specific 时的白名单（先清后写）。"""
     from models import new_id
-    vis = form.get("visibility", "public")
-    if vis not in ("public", "private", "specific"):
-        vis = "public"
+    vis = form.get("visibility") or "private"
     iv.visibility = vis
     for v in s.query(InterviewViewer).filter_by(
             interview_id=iv.id, del_flag=0).all():
@@ -326,10 +339,8 @@ def _save_visibility(s, iv, form, family_id, me):
         v.update_by = me.id
         v.update_date = datetime.datetime.now()
     if vis == "specific":
-        member_ids = {uid for uid, _ in _family_member_users(s, family_id)}
-        for uid in form.getlist("viewer_ids"):
-            if uid and uid in member_ids and uid != me.id:
-                s.add(InterviewViewer(id=new_id(), interview_id=iv.id,
+        for uid in set(form.getlist("viewer_ids")):
+            s.add(InterviewViewer(id=new_id(), interview_id=iv.id,
                                       user_id=uid, create_by=me.id,
                                       create_date=datetime.datetime.now()))
     return vis
@@ -1219,9 +1230,10 @@ def write_article(family_id):
         p_end = request.form.get("period_end") or None
         precision = request.form.get("period_precision", "day")
         action = request.form.get("action", "draft")
-        if not topic or not content:
+        error = _reader_error(s, family_id, me, request.form, action == "publish")
+        if error or not topic or not content:
             return render_template("write.html", family=fam, persons=persons, me=me,
-                                   error="标题和正文不能为空",
+                                   error=error or "标题和正文不能为空",
                                    form=request.form,
                                    self_narrator_id=self_narrator_id,
                                    members=_family_member_users(s, family_id))
@@ -1284,15 +1296,28 @@ def publish_article(family_id, interview_id):
     _family_or_404(family_id)
     s = _s()
     iv = s.query(Interview).filter_by(id=interview_id, family_id=family_id,
-                                      del_flag=0).first()
+                                      del_flag=0).with_for_update().first()
     if not iv or iv.author_id != me.id:
         abort(404)
-    if iv.publish_status == "draft":
-        iv.published_at = local_now()
-        from onboarding import record
-        record(family_id,me.id,'published')
-    iv.publish_status = "published"
-    iv.update_date = datetime.datetime.now()
+    draft = s.query(Draft).filter_by(interview_id=iv.id, is_current=True,
+                                     del_flag=0).with_for_update().first()
+    viewers = {v.user_id for v in s.query(InterviewViewer).filter_by(
+        interview_id=iv.id, del_flag=0).with_for_update()}
+    if (iv.publish_status != "draft" or not draft
+            or request.form.get("base_version") != str(draft.version)
+            or request.form.get("visibility") != iv.visibility
+            or set(request.form.getlist("viewer_ids")) != viewers
+            or _reader_error(s, family_id, me, request.form, True)):
+        abort(409, "草稿或读者已变化，请重新打开草稿核对。")
+    now = local_now()
+    changed = s.query(Interview).filter_by(id=iv.id, publish_status="draft").filter(
+        s.query(Draft).filter_by(id=draft.id, is_current=True, del_flag=0).exists()
+    ).update({Interview.publish_status:"published", Interview.published_at:now,
+              Interview.update_date:now}, synchronize_session=False)
+    if not changed:
+        abort(409, "草稿已更新，请重新核对。")
+    from onboarding import record
+    record(family_id,me.id,'published')
     s.commit()
     return redirect(url_for("main.story_detail", family_id=family_id,
                             interview_id=interview_id))
@@ -1321,7 +1346,7 @@ def edit_article(family_id, interview_id):
     if request.method == "POST":
         from models import new_id
         base_version = request.form.get("base_version")
-        if (was_published and base_version is None) or (base_version is not None and base_version != str(cur_draft.version if cur_draft else 0)):
+        if base_version != str(cur_draft.version if cur_draft else 0):
             abort(409, "故事已更新，请重新打开编辑页；本机恢复副本仍保留。")
         reason = request.form.get("revision_reason", "").strip()
         if was_published and not reason:
@@ -1351,9 +1376,10 @@ def edit_article(family_id, interview_id):
         p_end = request.form.get("period_end") or None
         precision = request.form.get("period_precision", "day")
         action = "publish" if was_published else request.form.get("action", "draft")
-        if not topic or not content:
+        error = _reader_error(s, family_id, me, request.form, action == "publish")
+        if error or not topic or not content:
             return render_template("write.html", family=fam, persons=persons, me=me,
-                                   error="标题和正文不能为空", form=request.form,
+                                   error=error or "标题和正文不能为空", form=request.form,
                                    edit_iv=iv, base_version=request.form.get("base_version", "0"),
                                    members=_family_member_users(s, family_id),
                                    cur_visibility=iv.visibility or "public",

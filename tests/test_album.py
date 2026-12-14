@@ -128,7 +128,7 @@ def test_embedding_survives_save_revision_and_removal_without_external_images(st
     # Album sharing is deliberately independent of the story visibility.
     assert client.get(src).status_code==200
     login();csrf=token(client);edit='/f/a/story/'+iv.id+'/edit'
-    response=client.post(edit,data=dict(topic='看图说故事',content=html,base_version='1',revision_reason='保留照片'))
+    response=client.post(edit,data=dict(topic='看图说故事',content=html,base_version='1',visibility='private',revision_reason='保留照片'))
     assert response.status_code==302
     assert src in client.get('/f/a/story/'+iv.id+'/history').get_data(as_text=True)
     assert client.post('/f/a/album/'+pid+'/delete',data={'csrf_token':csrf}).status_code==302
@@ -200,7 +200,7 @@ def test_deleted_photo_does_not_block_later_story_text_edits(store,client,login)
     login();csrf=token(client);upload(client,csrf);pid=photo().id
     image=f'<img src="/f/a/album/{pid}/image" alt="old">'
     client.post('/f/a/album/'+pid+'/delete',data={'csrf_token':csrf})
-    response=client.post('/f/a/story/public-a/edit',data=dict(topic='Continued',content='<p>New text</p>'+image,base_version='1',revision_reason='After photo removal'))
+    response=client.post('/f/a/story/public-a/edit',data=dict(topic='Continued',content='<p>New text</p>'+image,base_version='1',visibility='public',revision_reason='After photo removal'))
     assert response.status_code==302
     draft=get_session().query(Draft).filter_by(interview_id='public-a',is_current=True).one()
     assert 'New text' in draft.content and '照片已移除或不可用' in draft.content and '<img' not in draft.content

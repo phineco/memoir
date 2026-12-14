@@ -4,7 +4,7 @@ import math
 from flask import abort
 from sqlalchemy import func, or_
 
-from models import Interview, InterviewPerson, Person
+from models import Draft, FamilyMember, Interview, InterviewPerson, InterviewViewer, Person, User
 
 
 def listing(s, me, families, args, visible_filter, *, drafts=False):
@@ -34,5 +34,17 @@ def listing(s, me, families, args, visible_filter, *, drafts=False):
     if keyword:q=q.filter(Interview.topic.contains(keyword,autoescape=True))
     total=q.count();pages=max(1,math.ceil(total/20));page=min(page,pages)
     rows=q.order_by(func.coalesce(Interview.published_at,Interview.create_date).desc(),Interview.id).offset((page-1)*20).limit(20).all()
-    return dict(rows=rows,kind=kind,scope_family=scope,keyword=keyword,total=total,pages=pages,page=page,
+    versions, readers = {}, {}
+    if drafts and rows:
+        ids = [row.id for row in rows]
+        versions = dict(s.query(Draft.interview_id, Draft.version).filter(
+            Draft.interview_id.in_(ids), Draft.is_current.is_(True), Draft.del_flag==0).all())
+        for sid, uid, name, username in s.query(InterviewViewer.interview_id, User.id, User.nickname, User.username).join(
+                Interview, Interview.id==InterviewViewer.interview_id).join(
+                User, User.id==InterviewViewer.user_id).join(
+                FamilyMember, (FamilyMember.user_id==User.id) & (FamilyMember.family_id==Interview.family_id)).filter(
+                InterviewViewer.interview_id.in_(ids), InterviewViewer.del_flag==0,
+                User.del_flag==0, FamilyMember.del_flag==0, FamilyMember.role.in_(('owner','admin','member'))):
+            readers.setdefault(sid, {})[uid] = name or username or '家人'
+    return dict(versions=versions, readers=readers, rows=rows,kind=kind,scope_family=scope,keyword=keyword,total=total,pages=pages,page=page,
                 content_families=families)
